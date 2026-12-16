@@ -109,20 +109,16 @@ internal static class Program
 			SetupWindowsWindowHooks(window, handler);
 #endif
 
+			// Legacy versions wrote per-launch HTML files next to the executable.
 			foreach (var stale in Directory.GetFiles(AppContext.BaseDirectory, "cypress_launcher_*.html"))
 				try { File.Delete(stale); } catch { }
 
-			string tempHtml = Path.Combine(AppContext.BaseDirectory, "cypress_launcher_" + Guid.NewGuid().ToString("N") + ".html");
-			try
-			{
-				File.WriteAllText(tempHtml, html, System.Text.Encoding.UTF8);
-				window.Load(tempHtml);
-				window.WaitForClose();
-			}
-			finally
-			{
-				try { File.Delete(tempHtml); } catch { }
-			}
+			// Reuse a content-addressed HTML file in the user temp directory. This
+			// avoids ERR_FILE_NOT_FOUND from read-only install directories,
+			// antivirus quarantine, and multiple instances deleting a shared file.
+			string tempHtml = PrepareLauncherHtml(html);
+			window.Load(tempHtml);
+			window.WaitForClose();
 
 			handler.KillAllInstances();
 			trayCleanup?.Dispose();
@@ -134,6 +130,34 @@ internal static class Program
 			WindowsMessageBox("Fatal error:\n" + ex.ToString(), "Cypress Launcher Error");
 #endif
 		}
+	}
+
+	private static string PrepareLauncherHtml(string html)
+	{
+		byte[] content = System.Text.Encoding.UTF8.GetBytes(html);
+		string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(content)).ToLowerInvariant();
+		string dir = Path.Combine(Path.GetTempPath(), "CypressLauncher");
+		Directory.CreateDirectory(dir);
+		string path = Path.Combine(dir, "cypress_launcher_" + hash + ".html");
+
+		try
+		{
+			if (File.Exists(path) && File.ReadAllBytes(path).AsSpan().SequenceEqual(content))
+				return path;
+		}
+		catch { }
+
+		string staging = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+		try
+		{
+			File.WriteAllBytes(staging, content);
+			File.Move(staging, path, true);
+		}
+		finally
+		{
+			try { if (File.Exists(staging)) File.Delete(staging); } catch { }
+		}
+		return path;
 	}
 
 #if WINDOWS
