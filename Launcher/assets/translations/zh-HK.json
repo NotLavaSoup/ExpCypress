@@ -130,6 +130,8 @@
   "join.relay_host_label": "自訂中繼主機",
   "join.relay_host_placeholder": "relay.your-vps.example:25200",
   "join.relay_host_hint": "僅主機使用自訂中繼伺服器時需要填寫。",
+  "join.side_tunnel_label": "SIDE TUNNEL 端口",
+  "join.side_tunnel_placeholder": "留空將自動檢測",
   "join.password_label": "伺服器密碼",
   "join.password_placeholder": "沒有密碼則留空",
   "join.join_btn": "加入伺服器",

@@ -29,6 +29,13 @@ public partial class MessageHandler
 		string playerCount = ((string?)msg["playerCount"]) ?? "";
 		string serverMaxPlayers = ((string?)msg["maxPlayers"]) ?? "";
 		string entityCapacityValue = TryParseEntityCapacity(serverMaxPlayers, out _) ? serverMaxPlayers : playerCount;
+		int sideTunnelPort = 0;
+		if (int.TryParse(((string?)msg["sidetunnelPort"]) ?? "", out int parsedSideTunnelPort)
+			&& parsedSideTunnelPort > 0 && parsedSideTunnelPort <= 65535)
+		{
+			sideTunnelPort = parsedSideTunnelPort;
+		}
+		msg["sidetunnelPort"] = sideTunnelPort;
 		bool useMods = (bool)(msg["useMods"] ?? false);
 		string modPack = ((string?)msg["modPack"]) ?? "";
 		bool useRelay = string.Equals(joinConnectionMode, "Relay", StringComparison.OrdinalIgnoreCase);
@@ -494,6 +501,12 @@ public partial class MessageHandler
 		{
 			sideChannelPort = FindFreeSideChannelPort();
 			startInfo.Environment["CYPRESS_SIDE_CHANNEL_PORT"] = sideChannelPort.ToString();
+		}
+		else
+		{
+			int clientSideTunnelPort = (int)(msg?["sidetunnelPort"] ?? 0);
+			if (clientSideTunnelPort > 0 && clientSideTunnelPort <= 65535)
+				startInfo.Environment["CYPRESS_SIDE_CHANNEL_PORT"] = clientSideTunnelPort.ToString();
 		}
 
 		// assign a unique game port per client so multiple clients don't collide on 25100

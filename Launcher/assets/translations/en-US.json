@@ -132,6 +132,8 @@
   "join.relay_host_label": "Relay Host (override)",
   "join.relay_host_placeholder": "relay.your-vps.example:25200",
   "join.relay_host_hint": "Only needed if the host runs a custom relay server.",
+  "join.side_tunnel_label": "Side Tunnel Port",
+  "join.side_tunnel_placeholder": "Leave blank to auto-detect",
   "join.password_label": "Server Password",
   "join.password_placeholder": "Leave blank if none",
   "join.join_btn": "Join Server",

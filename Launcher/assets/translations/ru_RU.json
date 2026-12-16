@@ -131,6 +131,8 @@
   "join.relay_host_label": "Хост Ретранслятора (переопределение)",
   "join.relay_host_placeholder": "relay.your-vps.example:25200",
   "join.relay_host_hint": "Нужно только если хост использует свой сервер ретранслятора.",
+  "join.side_tunnel_label": "Порт бокового туннеля",
+  "join.side_tunnel_placeholder": "Оставьте пустым для автоопределения",
   "join.password_label": "Пароль Сервера",
   "join.password_placeholder": "Оставь пустую строку если его нет",
   "join.join_btn": "Присоединиться к Серверу",

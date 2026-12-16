@@ -130,6 +130,8 @@
   "join.relay_host_label": "Host de Relay (reemplazar)",
   "join.relay_host_placeholder": "relay.tu-vps.ejemplo:25200",
   "join.relay_host_hint": "Solo necesario si el anfitrión ejecuta un servidor con Relay personalizado.",
+  "join.side_tunnel_label": "Puerto del túnel lateral",
+  "join.side_tunnel_placeholder": "Déjalo vacío para detectar automáticamente",
   "join.password_label": "Contraseña del servidor",
   "join.password_placeholder": "Déjalo en blanco si no se utiliza",
   "join.join_btn": "Unirse",

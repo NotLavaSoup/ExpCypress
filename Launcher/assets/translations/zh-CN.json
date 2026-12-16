@@ -130,6 +130,8 @@
   "join.relay_host_label": "Relay主机（覆盖）",
   "join.relay_host_placeholder": "relay.your-vps.example:25200",
   "join.relay_host_hint": "仅在主机运行自定义Relay服务器时需要。",
+  "join.side_tunnel_label": "SIDE TUNNEL 端口",
+  "join.side_tunnel_placeholder": "留空将自动检测",
   "join.password_label": "服务器密码",
   "join.password_placeholder": "若无密码则空置",
   "join.join_btn": "加入服务器",

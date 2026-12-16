@@ -58,6 +58,27 @@ function joinServer() {
     }
     if (!serverMaxPlayers && cachedStatus && isFinite(+cachedStatus.maxPlayers))
         serverMaxPlayers = Math.floor(+cachedStatus.maxPlayers);
+
+    // Side Tunnel port: explicit input wins; otherwise try the selected browser
+    // entry / cached server info (their port is the side-channel port).
+    var sideTunnelField = document.getElementById('sidetunnelPort');
+    var sideTunnelPort = sideTunnelField ? sideTunnelField.value.trim() : '';
+    if (!sideTunnelPort) {
+        if (joinMode === 'Relay') {
+            sideTunnelPort = '14638';
+        } else {
+            if (typeof selectedBrowserKey !== 'undefined' && selectedBrowserKey) {
+                var _keyParts = String(selectedBrowserKey).split(':');
+                var _keyPort = parseInt(_keyParts[_keyParts.length - 1], 10);
+                if (_keyPort > 0 && _keyPort <= 65535) sideTunnelPort = String(_keyPort);
+            }
+            if (!sideTunnelPort && cachedStatus && isFinite(+cachedStatus.port)) {
+                var _cachedPort = Math.floor(+cachedStatus.port);
+                if (_cachedPort > 0 && _cachedPort <= 65535) sideTunnelPort = String(_cachedPort);
+            }
+        }
+    }
+
     send('join', {
         username: document.getElementById('username').value,
         serverIP: serverIPVal,
@@ -66,6 +87,7 @@ function joinServer() {
         joinRelayPreset: document.getElementById('joinRelayPreset').value,
         joinRelayAddress: document.getElementById('joinRelayAddress').value,
         joinRelayKey: document.getElementById('joinRelayKey').value,
+        sidetunnelPort: sideTunnelPort,
         serverPassword: document.getElementById('serverPassword').value,
         fov: document.getElementById('fov').value,
         additionalArgs: document.getElementById('additionalArgs').value,

@@ -139,10 +139,21 @@ DEFINE_HOOK(
 		// skip discovery when using a relay, the proxy env vars handle routing
 		std::string sideChannelIP = ip;
 		int sideChannelPort = 0;
+		bool explicitSideTunnelPort = false;
+		char sidePortBuf[16] = {};
+		if (GetEnvironmentVariableA("CYPRESS_SIDE_CHANNEL_PORT", sidePortBuf, sizeof(sidePortBuf)) > 0)
+		{
+			int envPort = atoi(sidePortBuf);
+			if (envPort > 0 && envPort <= 65535)
+			{
+				sideChannelPort = envPort;
+				explicitSideTunnelPort = true;
+			}
+		}
 		const char* proxyKey = std::getenv("CYPRESS_PROXY_KEY");
 		bool usingRelay = proxyKey && proxyKey[0] != '\0';
 
-		if (!usingRelay)
+		if (!usingRelay && !explicitSideTunnelPort)
 		{
 			DWORD myPid = GetCurrentProcessId();
 			char tempDir[MAX_PATH];
