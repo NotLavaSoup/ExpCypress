@@ -808,6 +808,105 @@ DEFINE_HOOK(
 }
 #endif
 
+#ifdef CYPRESS_GW2
+// The server player manager and its per-player structures are sized from the
+// lobby capacity. AI players use the same pool as humans, so the default
+// 64-player sizing overflows once waves grow beyond it.
+DEFINE_HOOK(
+	fb_ServerPlayerManager_ctor,
+	__fastcall,
+	void*,
+
+	fb::ServerPlayerManager* thisPtr,
+	void* a2,
+	int capacity,
+	int spectatorCapacity
+)
+{
+	const int requested = capacity;
+	if (capacity < 256)
+		capacity = 256;
+	CYPRESS_LOGMESSAGE(LogLevel::Info, "ServerPlayerManager ctor: requested={} using={} spectators={}",
+		requested, capacity, spectatorCapacity);
+	return Orig_fb_ServerPlayerManager_ctor(thisPtr, a2, capacity, spectatorCapacity);
+}
+
+DEFINE_HOOK(
+	fb_StringHashMap_lookup,
+	__fastcall,
+	int,
+
+	void* map,
+	const char* key
+)
+{
+	if (map == nullptr || IsBadReadPtr(map, 0x18))
+		return -1;
+	const unsigned int bucketCount = *reinterpret_cast<unsigned int*>(static_cast<unsigned char*>(map) + 0x10);
+	void* buckets = *reinterpret_cast<void**>(static_cast<unsigned char*>(map) + 0x08);
+	if (bucketCount == 0 || bucketCount > 0x100000 || buckets == nullptr
+		|| buckets == reinterpret_cast<void*>(-1) || IsBadReadPtr(buckets, 8))
+		return -1;
+	return Orig_fb_StringHashMap_lookup(map, key);
+}
+
+// manager+0x18 holds the inline player-controller table (70 entries). Enlarge
+// its backing capacity with the engine allocator but keep the original logical
+// size so end-of-round iteration does not walk uninitialised slots.
+DEFINE_HOOK(
+	fb_PlayerTableCtor,
+	__fastcall,
+	void*,
+
+	void* thisPtr,
+	void* a2,
+	void* a3,
+	void* a4,
+	void* a5
+)
+{
+	void* result = Orig_fb_PlayerTableCtor(thisPtr, a2, a3, a4, a5);
+	if (thisPtr != nullptr)
+	{
+		unsigned char* manager = static_cast<unsigned char*>(thisPtr);
+		void* oldBegin = *reinterpret_cast<void**>(manager + 0x18);
+		void* oldEnd = *reinterpret_cast<void**>(manager + 0x20);
+		int originalCount = 0;
+		if (oldBegin != nullptr && oldEnd != nullptr && oldEnd >= oldBegin)
+			originalCount = static_cast<int>((reinterpret_cast<uintptr_t>(oldEnd) - reinterpret_cast<uintptr_t>(oldBegin)) / 8);
+
+		int newCapacity = 512;
+		char capacityBuf[32] = {};
+		if (GetEnvironmentVariableA("CYPRESS_ENTITY_CAPACITY", capacityBuf, sizeof(capacityBuf)) > 0)
+		{
+			int requested = atoi(capacityBuf);
+			if (requested > 0 && requested <= 4096 && requested * 2 > newCapacity)
+				newCapacity = requested * 2;
+		}
+
+		const uintptr_t resizeVector = 0x1401ED950;
+		unsigned long long zeroValue = 0;
+		reinterpret_cast<void(__fastcall*)(void*, int, void*)>(resizeVector)(manager + 0x18, newCapacity, &zeroValue);
+
+		void* begin = *reinterpret_cast<void**>(manager + 0x18);
+		void* end = *reinterpret_cast<void**>(manager + 0x20);
+		void* cap = *reinterpret_cast<void**>(manager + 0x28);
+		if (begin != nullptr && originalCount > 0 && originalCount < newCapacity)
+		{
+			void* restoredEnd = static_cast<unsigned char*>(begin) + originalCount * 8;
+			*reinterpret_cast<void**>(manager + 0x20) = restoredEnd;
+			end = restoredEnd;
+		}
+
+		const auto usedSlots = (reinterpret_cast<uintptr_t>(end) - reinterpret_cast<uintptr_t>(begin)) / 8;
+		const auto capacitySlots = (reinterpret_cast<uintptr_t>(cap) - reinterpret_cast<uintptr_t>(begin)) / 8;
+		CYPRESS_LOGMESSAGE(LogLevel::Info, "PlayerTableCtor: vector grown to {} used entries ({} slots)",
+			usedSlots, capacitySlots);
+	}
+	return result;
+}
+#endif
+
 DEFINE_HOOK(
 	fb_ServerPlayerManager_addPlayer,
 	__fastcall,

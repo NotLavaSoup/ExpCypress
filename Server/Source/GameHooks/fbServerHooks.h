@@ -133,6 +133,40 @@ DECLARE_HOOK(
 	const char* nickname
 );
 
+#ifdef CYPRESS_GW2
+DECLARE_HOOK(
+	fb_ServerPlayerManager_ctor,
+	__fastcall,
+	void*,
+
+	fb::ServerPlayerManager* thisPtr,
+	void* a2,
+	int capacity,
+	int spectatorCapacity
+);
+
+DECLARE_HOOK(
+	fb_StringHashMap_lookup,
+	__fastcall,
+	int,
+
+	void* map,
+	const char* key
+);
+
+DECLARE_HOOK(
+	fb_PlayerTableCtor,
+	__fastcall,
+	void*,
+
+	void* thisPtr,
+	void* a2,
+	void* a3,
+	void* a4,
+	void* a5
+);
+#endif
+
 #ifdef CYPRESS_BFN
 DECLARE_HOOK(
 	fb_ServerPlayer_disconnect,

@@ -26,6 +26,9 @@ public partial class MessageHandler
 		string serverPassword = ((string?)msg["serverPassword"]) ?? "";
 		string fovStr = ((string?)msg["fov"]) ?? "";
 		string additionalArgs = ((string?)msg["additionalArgs"]) ?? "";
+		string playerCount = ((string?)msg["playerCount"]) ?? "";
+		string serverMaxPlayers = ((string?)msg["maxPlayers"]) ?? "";
+		string entityCapacityValue = TryParseEntityCapacity(serverMaxPlayers, out _) ? serverMaxPlayers : playerCount;
 		bool useMods = (bool)(msg["useMods"] ?? false);
 		string modPack = ((string?)msg["modPack"]) ?? "";
 		bool useRelay = string.Equals(joinConnectionMode, "Relay", StringComparison.OrdinalIgnoreCase);
@@ -118,6 +121,15 @@ public partial class MessageHandler
 		if (!string.IsNullOrWhiteSpace(additionalArgs))
 			launchArgs += " " + additionalArgs;
 
+		// Game.MaxPlayerCount participates in the content checksum. Match it to
+		// the host's advertised capacity so clients can join servers above 64.
+		if (m_selectedGame == PVZGame.GW2
+			&& TryParseEntityCapacity(entityCapacityValue, out int entityCapacity)
+			&& !HasLaunchFlag(launchArgs, "-Game.MaxPlayerCount"))
+		{
+			launchArgs += " -Game.MaxPlayerCount " + entityCapacity;
+		}
+
 		Environment.SetEnvironmentVariable("GW_LAUNCH_ARGS", launchArgs);
 		if (m_identityJwt == null) LoadIdentityFromDisk();
 		m_identityKey ??= LoadOrCreateIdentityKey();
@@ -125,7 +137,7 @@ public partial class MessageHandler
 		Environment.SetEnvironmentVariable("CYPRESS_IDENTITY_KEY", GetIdentityPrivateKeyHex());
 		if (!CopyServerDLL()) return;
 
-		LaunchGame(exeName, launchArgs);
+		LaunchGame(exeName, launchArgs, msg: msg);
 	}
 
 	private void OnStartServer(JObject msg)
@@ -247,6 +259,16 @@ public partial class MessageHandler
 				launchArgs += " " + serverAdditionalArgs;
 			if (!string.IsNullOrWhiteSpace(playerCount))
 				launchArgs += " -Network.MaxClientCount " + playerCount;
+			if (m_selectedGame == PVZGame.GW2 && !HasLaunchFlag(launchArgs, "-Server.OutgoingFrequency"))
+				launchArgs += " -Server.OutgoingFrequency 60";
+			// GW2 AI players share the ServerPlayerManager pool. Raise the
+			// GameSettings player cap along with Network.MaxClientCount.
+			if (m_selectedGame == PVZGame.GW2
+				&& TryParseEntityCapacity(playerCount, out int serverEntityCapacity)
+				&& !HasLaunchFlag(launchArgs, "-Game.MaxPlayerCount"))
+			{
+				launchArgs += " -Game.MaxPlayerCount " + serverEntityCapacity;
+			}
 		}
 		else
 		{
@@ -458,6 +480,11 @@ public partial class MessageHandler
 			CreateNoWindow = true
 		};
 		startInfo.Environment["CYPRESS_EMBEDDED"] = "1";
+		{
+			string capacityText = ((string?)msg?["maxPlayers"]) ?? ((string?)msg?["playerCount"]) ?? "";
+			if (TryParseEntityCapacity(capacityText, out int capacity))
+				startInfo.Environment["CYPRESS_ENTITY_CAPACITY"] = capacity.ToString();
+		}
 		bool emancipated = (bool)(msg?["emancipated"] ?? false);
 		if (!emancipated)
 			startInfo.Environment["CYPRESS_MASTER_URL"] = MASTER_SERVER_URL;
@@ -527,6 +554,19 @@ public partial class MessageHandler
 			SendStatus("Failed to launch: " + ex.Message, "error");
 			return;
 		}
+
+		try
+		{
+			// Large Ops waves are CPU and memory intensive; keep the server process
+			// responsive and reserve enough working set for hundreds of entities.
+			process.PriorityClass = isServer ? ProcessPriorityClass.High : ProcessPriorityClass.Normal;
+			if (isServer)
+			{
+				process.MinWorkingSet = (IntPtr)(512L * 1024 * 1024);
+				process.MaxWorkingSet = (IntPtr)(4L * 1024 * 1024 * 1024);
+			}
+		}
+		catch { }
 
 		var instance = new GameInstance(
 			process, game, isServer, clientGamePort, serverGamePort,
@@ -740,6 +780,21 @@ public partial class MessageHandler
 					StartHeartbeat(heartbeatData, launchedPid);
 			});
 		}
+	}
+
+	private static bool TryParseEntityCapacity(string? value, out int capacity)
+	{
+		capacity = 0;
+		if (!int.TryParse(value, out int parsed)) return false;
+		if (parsed < 1 || parsed > 4096) return false;
+		capacity = parsed;
+		return true;
+	}
+
+	private static bool HasLaunchFlag(string launchArgs, string flag)
+	{
+		if (string.IsNullOrEmpty(launchArgs)) return false;
+		return launchArgs.IndexOf(flag, StringComparison.OrdinalIgnoreCase) >= 0;
 	}
 
 #if WINDOWS

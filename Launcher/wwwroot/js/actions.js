@@ -50,6 +50,14 @@ function joinServer() {
     var gamePort = cachedStatus && cachedStatus.gamePort ? cachedStatus.gamePort : 0;
     if (!gamePort && typeof window._selectedBrowserGamePort !== 'undefined' && window._selectedBrowserGamePort)
         gamePort = window._selectedBrowserGamePort;
+    // Match the client's content checksum to the host's advertised lobby capacity.
+    var serverMaxPlayers = 0;
+    if (typeof selectedBrowserKey !== 'undefined' && selectedBrowserKey && typeof findBrowserServer === 'function') {
+        var _srv = findBrowserServer(selectedBrowserKey);
+        if (_srv && isFinite(+_srv.maxPlayers)) serverMaxPlayers = Math.floor(+_srv.maxPlayers);
+    }
+    if (!serverMaxPlayers && cachedStatus && isFinite(+cachedStatus.maxPlayers))
+        serverMaxPlayers = Math.floor(+cachedStatus.maxPlayers);
     send('join', {
         username: document.getElementById('username').value,
         serverIP: serverIPVal,
@@ -61,6 +69,8 @@ function joinServer() {
         serverPassword: document.getElementById('serverPassword').value,
         fov: document.getElementById('fov').value,
         additionalArgs: document.getElementById('additionalArgs').value,
+        playerCount: document.getElementById('playerCount').value,
+        maxPlayers: serverMaxPlayers || '',
         useMods: document.getElementById('useModsCheckbox').checked,
         modPack: document.getElementById('modPackSelect').value,
         game: getGame()
