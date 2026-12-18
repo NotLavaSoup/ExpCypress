@@ -1,0 +1,14 @@
+<Project>
+  <!--
+    The .NET apphost builds its TPA list with ';' separators. Launching a
+    framework-dependent folder-based app from a directory whose name contains
+    ';' fails inside the host before Main runs ("Failed to create CoreCLR").
+    Publishing the Windows launcher as a framework-dependent single-file bundle
+    keeps its assemblies in the executable instead of separate paths, so the
+    launcher also starts from paths like `Cypress; folder`.
+  -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0-windows'">
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>false</SelfContained>
+  </PropertyGroup>
+</Project>
