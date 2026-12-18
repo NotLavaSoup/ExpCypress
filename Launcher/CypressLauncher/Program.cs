@@ -132,11 +132,26 @@ internal static class Program
 		}
 	}
 
+	private static string GetLauncherCacheVersion()
+	{
+		var assembly = Assembly.GetExecutingAssembly();
+		string tag = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+			?? assembly.GetName().Version?.ToString()
+			?? "unknown";
+		var builder = new System.Text.StringBuilder(tag.Length);
+		foreach (char c in tag)
+			builder.Append(char.IsLetterOrDigit(c) || c == '.' || c == '-' ? c : '_');
+		return builder.ToString().Trim('_');
+	}
+
 	private static string PrepareLauncherHtml(string html)
 	{
 		byte[] content = System.Text.Encoding.UTF8.GetBytes(html);
 		string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(content)).ToLowerInvariant();
-		string dir = Path.Combine(Path.GetTempPath(), "CypressLauncher");
+		// Namespace the cache by the launcher's informational version (version + build
+		// commit) so different launcher builds never share the same HTML file.
+		string version = GetLauncherCacheVersion();
+		string dir = Path.Combine(Path.GetTempPath(), "CypressLauncher", version);
 		Directory.CreateDirectory(dir);
 		string path = Path.Combine(dir, "cypress_launcher_" + hash + ".html");
 
