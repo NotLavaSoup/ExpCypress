@@ -85,9 +85,10 @@ internal static class Program
 
 			// Photino's default WebView2 data path goes through the user profile and
 			// becomes invalid for non-ASCII Windows user names. Use an ASCII-safe,
-			// version-scoped user data folder instead.
+			// version-scoped user data folder instead. Do not set the process-wide
+			// WEBVIEW2_USER_DATA_FOLDER variable: the embedded EA login creates its
+			// own WebView2 environment on another STA thread and would inherit it.
 			string webView2DataDir = GetWebView2DataDirectory();
-			Environment.SetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER", webView2DataDir);
 
 			var window = new PhotinoWindow()
 				.SetTitle("Cypress Launcher")
