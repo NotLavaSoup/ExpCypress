@@ -71,6 +71,34 @@ namespace Cypress
 			CYPRESS_LOGMESSAGE(LogLevel::Info, "Freecam {}", nowActive ? "activated" : "deactivated");
 		});
 
+		// Queue the auth payload before connecting: the server sends its nonce
+		// immediately on accept and the receive thread may process it before
+		// Connect() returns. Without this ordering the challenge can be missed
+		// and the client gets kicked for "no side-channel auth".
+		nlohmann::json authMsg = {
+			{"type", "auth"},
+			{"name", m_playerName ? std::string(m_playerName) : ""},
+			{"hwid", m_hwid},
+			{"components", m_fingerprint.toJson()},
+			{"game", CYPRESS_GAME_NAME}
+		};
+
+		// include identity jwt if available
+		char jwtBuf[4096] = {};
+		DWORD jwtLen = GetEnvironmentVariableA("CYPRESS_IDENTITY_JWT", jwtBuf, sizeof(jwtBuf));
+		if (jwtLen > 0)
+		{
+			authMsg["jwt"] = std::string(jwtBuf, jwtLen);
+			CYPRESS_LOGMESSAGE(LogLevel::Info, "SideChannel: Sending auth with JWT ({} chars)", jwtLen);
+		}
+		else
+		{
+			CYPRESS_LOGMESSAGE(LogLevel::Warning, "SideChannel: No CYPRESS_IDENTITY_JWT env var (err={})", GetLastError());
+		}
+
+		// mod token is pushed via stdin after launch, triggers modTokenUpdate flow
+		m_sideChannel.SendAuth(authMsg);
+
 		if (m_sideChannel.Connect(serverIP, port))
 		{
 			// if we're going through a relay, send handshake so the relay knows which server to proxy to
@@ -93,31 +121,6 @@ namespace Cypress
 				int relayPort = port > 0 ? port : Cypress::SIDE_CHANNEL_DEFAULT_PORT;
 				StartGameRelay(serverIP, relayPort, std::string(proxyKey));
 			}
-
-			nlohmann::json authMsg = {
-				{"type", "auth"},
-				{"name", m_playerName ? std::string(m_playerName) : ""},
-				{"hwid", m_hwid},
-				{"components", m_fingerprint.toJson()},
-				{"game", CYPRESS_GAME_NAME}
-			};
-
-			// include identity jwt if available
-			char jwtBuf[4096] = {};
-			DWORD jwtLen = GetEnvironmentVariableA("CYPRESS_IDENTITY_JWT", jwtBuf, sizeof(jwtBuf));
-			if (jwtLen > 0)
-			{
-				authMsg["jwt"] = std::string(jwtBuf, jwtLen);
-				CYPRESS_LOGMESSAGE(LogLevel::Info, "SideChannel: Sending auth with JWT ({} chars)", jwtLen);
-			}
-			else
-			{
-				CYPRESS_LOGMESSAGE(LogLevel::Warning, "SideChannel: No CYPRESS_IDENTITY_JWT env var (err={})", GetLastError());
-			}
-
-			// mod token is pushed via stdin after launch, triggers modTokenUpdate flow
-
-			m_sideChannel.SendAuth(authMsg);
 		}
 	}
 

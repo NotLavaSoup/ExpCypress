@@ -483,7 +483,9 @@ public partial class MessageHandler
 			RedirectStandardOutput = true,
 			RedirectStandardInput = true,
 			RedirectStandardError = true,
+			StandardInputEncoding = new UTF8Encoding(false),
 			StandardOutputEncoding = Encoding.UTF8,
+			StandardErrorEncoding = new UTF8Encoding(false),
 			CreateNoWindow = true
 		};
 		startInfo.Environment["CYPRESS_EMBEDDED"] = "1";

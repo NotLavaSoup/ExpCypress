@@ -9,6 +9,7 @@
 #include <format>
 #include <Cypress/Core/Program.h>
 #include <Cypress/Core/Settings.h>
+#include <Cypress/Core/Utf8.h>
 #include <fb/Engine/LevelSetup.h>
 #include <fb/Engine/Server.h>
 #include <fb/Main.h>
@@ -1048,7 +1049,7 @@ namespace Cypress
 
 	void Server::ServerSay(fb::ConsoleContext& cc)
 	{
-		std::string args(cc.m_args ? cc.m_args : "");
+		std::string args = Cypress::Utf8::NormalizeFromLegacy(cc.m_args ? cc.m_args : "");
 		std::string message;
 		float duration = 5.0f;
 
@@ -1097,7 +1098,7 @@ namespace Cypress
 
 	void Server::ServerSayToPlayer(fb::ConsoleContext& cc)
 	{
-		std::string args(cc.m_args ? cc.m_args : "");
+		std::string args = Cypress::Utf8::NormalizeFromLegacy(cc.m_args ? cc.m_args : "");
 		std::string playerName;
 		std::string message;
 		float duration = 5.0f;

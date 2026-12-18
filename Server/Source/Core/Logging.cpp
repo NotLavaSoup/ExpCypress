@@ -1,6 +1,7 @@
 #include "pch.h"
 #include <Cypress/Core/Program.h>
 #include <Cypress/Core/Logging.h>
+#include <Cypress/Core/Utf8.h>
 #include <Cypress/Core/Config.h>
 #include <fb/Engine/Server.h>
 #include <SideChannel.h>
@@ -114,11 +115,12 @@ bool Cypress_IsEmbeddedMode()
 
 static std::string JsonEscapeString(const char* s)
 {
+	std::string sanitized = Cypress::Utf8::Sanitize(s ? s : "");
 	std::string out;
-	out.reserve(strlen(s) + 16);
-	for (const char* p = s; *p; ++p)
+	out.reserve(sanitized.size() + 16);
+	for (char ch : sanitized)
 	{
-		switch (*p)
+		switch (ch)
 		{
 		case '"':  out += "\\\""; break;
 		case '\\': out += "\\\\"; break;
@@ -126,15 +128,15 @@ static std::string JsonEscapeString(const char* s)
 		case '\r': out += "\\r"; break;
 		case '\t': out += "\\t"; break;
 		default:
-			if (static_cast<unsigned char>(*p) < 0x20)
+			if (static_cast<unsigned char>(ch) < 0x20)
 			{
 				char buf[8];
-				snprintf(buf, sizeof(buf), "\\u%04x", (unsigned char)*p);
+				snprintf(buf, sizeof(buf), "\\u%04x", (unsigned char)ch);
 				out += buf;
 			}
 			else
 			{
-				out += *p;
+				out += ch;
 			}
 			break;
 		}
@@ -170,7 +172,7 @@ void Cypress_BroadcastLogEvent(const char* msg, LogLevel logLevel)
 {
 	if (!g_program) return;
 	BroadcastToSubscribers(nlohmann::json{
-		{"t", "log"}, {"lvl", Cypress_LogLevelToStr(logLevel)}, {"msg", msg}, {"ts", GetTimestampMs()}
+		{"t", "log"}, {"lvl", Cypress_LogLevelToStr(logLevel)}, {"msg", Cypress::Utf8::Sanitize(msg ? msg : "")}, {"ts", GetTimestampMs()}
 	});
 }
 
@@ -178,7 +180,7 @@ static void BroadcastServerLogEvent(const char* msg, LogLevel logLevel)
 {
 	if (!g_program) return;
 	BroadcastToSubscribers(nlohmann::json{
-		{"t", "srv"}, {"lvl", Cypress_LogLevelToStr(logLevel)}, {"msg", msg}, {"ts", GetTimestampMs()}
+		{"t", "srv"}, {"lvl", Cypress_LogLevelToStr(logLevel)}, {"msg", Cypress::Utf8::Sanitize(msg ? msg : "")}, {"ts", GetTimestampMs()}
 	});
 }
 

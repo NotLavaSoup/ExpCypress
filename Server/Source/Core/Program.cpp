@@ -6,6 +6,7 @@
 #include <Cypress/Core/Program.h>
 #include <Cypress/Core/VersionInfo.h>
 #include <Cypress/Core/Logging.h>
+#include <Cypress/Core/Utf8.h>
 #include <Cypress/Core/Assert.h>
 #include <Cypress/Core/Config.h>
 #include <Cypress/Core/Console/ConsoleFunctions.h>
@@ -354,6 +355,10 @@ namespace Cypress
 					while (!cmd.empty() && cmd.back() == '\r')
 						cmd.pop_back();
 					if (cmd.empty()) continue;
+
+					// Normalize stdin text to UTF-8: current launchers send UTF-8,
+					// legacy launchers use the Windows ANSI/OEM code page.
+					cmd = Cypress::Utf8::NormalizeFromLegacy(cmd);
 
 				// Handle Cypress-internal commands (e.g. Cypress.AddMod, Cypress.RemoveMod)
 #if(HAS_DEDICATED_SERVER)
