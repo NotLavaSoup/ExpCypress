@@ -25,6 +25,9 @@ internal static class Program
 	private const int SW_HIDE = 0;
 	private const int SW_SHOW = 5;
 
+	[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+	private static extern uint GetShortPathName(string lpszLongPath, System.Text.StringBuilder lpszShortPath, uint cchBuffer);
+
 	[DllImport("user32.dll")]
 	private static extern short GetAsyncKeyState(int vKey);
 	private const int VK_MENU = 0x12;
@@ -80,6 +83,12 @@ internal static class Program
 			trayCleanup = SetupWindowsTray(handler, iconPath);
 #endif
 
+			// Photino's default WebView2 data path goes through the user profile and
+			// becomes invalid for non-ASCII Windows user names. Use an ASCII-safe,
+			// version-scoped user data folder instead.
+			string webView2DataDir = GetWebView2DataDirectory();
+			Environment.SetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER", webView2DataDir);
+
 			var window = new PhotinoWindow()
 				.SetTitle("Cypress Launcher")
 				.SetSize(1280, 800)
@@ -90,6 +99,7 @@ internal static class Program
 				.SetDevToolsEnabled(true)
 				.SetFileSystemAccessEnabled(false)
 				.SetGrantBrowserPermissions(false)
+				.SetTemporaryFilesPath(webView2DataDir)
 				.SetLogVerbosity(2);
 
 			if (File.Exists(iconPath))
@@ -142,6 +152,93 @@ internal static class Program
 		foreach (char c in tag)
 			builder.Append(char.IsLetterOrDigit(c) || c == '.' || c == '-' ? c : '_');
 		return builder.ToString().Trim('_');
+	}
+
+	private static bool IsAsciiPath(string value)
+	{
+		foreach (char c in value)
+			if (c > 0x7F) return false;
+		return true;
+	}
+
+	private static string SanitizeAsciiTag(string value)
+	{
+		var builder = new System.Text.StringBuilder(value.Length);
+		foreach (char c in value)
+			builder.Append(char.IsLetterOrDigit(c) || c == '.' || c == '-' || c == '_' ? c : '_');
+		return builder.ToString().Trim('_');
+	}
+
+	private static string GetAsciiUserTag()
+	{
+		string name = Environment.UserName ?? "";
+		if (name.Length > 0 && IsAsciiPath(name))
+		{
+			string sanitized = SanitizeAsciiTag(name);
+			if (sanitized.Length > 0) return sanitized;
+		}
+		string raw = (Environment.UserDomainName ?? "") + "\\" + name;
+		string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+			System.Text.Encoding.UTF8.GetBytes(raw))).Substring(0, 12).ToLowerInvariant();
+		return "user_" + hash;
+	}
+
+	private static string? TryGetShortPath(string path)
+	{
+		try
+		{
+			var buffer = new System.Text.StringBuilder(1024);
+			uint length = GetShortPathName(path, buffer, (uint)buffer.Capacity);
+			if (length > 0 && length < buffer.Capacity)
+				return buffer.ToString();
+		}
+		catch { }
+		return null;
+	}
+
+	private static string GetWebView2DataDirectory()
+	{
+		string version = GetLauncherCacheVersion();
+		string userTag = GetAsciiUserTag();
+		var baseDirectories = new System.Collections.Generic.List<string>();
+
+		string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+		if (!string.IsNullOrWhiteSpace(localAppData))
+		{
+			baseDirectories.Add(localAppData);
+			string? shortPath = TryGetShortPath(localAppData);
+			if (!string.IsNullOrWhiteSpace(shortPath)) baseDirectories.Add(shortPath);
+		}
+		string commonAppData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+		if (!string.IsNullOrWhiteSpace(commonAppData)) baseDirectories.Add(commonAppData);
+		string publicDir = Environment.GetEnvironmentVariable("PUBLIC") ?? "";
+		if (!string.IsNullOrWhiteSpace(publicDir)) baseDirectories.Add(publicDir);
+		string commonDocuments = Environment.GetFolderPath(Environment.SpecialFolder.CommonDocuments);
+		if (!string.IsNullOrWhiteSpace(commonDocuments))
+		{
+			string? publicParent = Path.GetDirectoryName(commonDocuments);
+			if (!string.IsNullOrWhiteSpace(publicParent)) baseDirectories.Add(publicParent);
+		}
+
+		foreach (string baseDirectory in baseDirectories)
+		{
+			if (!IsAsciiPath(baseDirectory)) continue;
+			string dir = Path.Combine(baseDirectory, "CypressLauncher", "WebView2", userTag, version);
+			try
+			{
+				Directory.CreateDirectory(dir);
+				string probe = Path.Combine(dir, ".write_test_" + Guid.NewGuid().ToString("N"));
+				File.WriteAllText(probe, "");
+				File.Delete(probe);
+				return dir;
+			}
+			catch { }
+		}
+
+		// Last resort: keep the WebView2 data folder versioned under the user temp dir.
+		string fallback = Path.Combine(Path.GetTempPath(), "CypressLauncher", "WebView2", userTag, version);
+		Directory.CreateDirectory(fallback);
+		return fallback;
 	}
 
 	private static string PrepareLauncherHtml(string html)
