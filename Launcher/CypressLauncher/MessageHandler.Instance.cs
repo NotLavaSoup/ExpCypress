@@ -252,6 +252,7 @@ public partial class MessageHandler
 				bool isServer = !(bool)(info["isClient"] ?? false);
 				int actualPort = (int)(info["port"] ?? port);
 				int instancePid = pid;
+				string? controlToken = isServer ? FindInstanceControlToken(instancePid, actualPort, address) : null;
 
 				lock (m_instanceLock)
 				{
@@ -278,8 +279,8 @@ public partial class MessageHandler
 						}
 						try { Send(new JObject { ["type"] = "instanceExited", ["pid"] = p, ["exitCode"] = 0 }); }
 						catch { }
-					}
-				);
+					},
+					controlToken: controlToken);
 
 				if (!ext.Connect())
 				{
@@ -302,10 +303,15 @@ public partial class MessageHandler
 					["isExternal"] = true,
 					["startTime"] = ext.StartTime.ToString("o"),
 					["motd"] = (string?)info["motd"] ?? "",
+					["level"] = (string?)info["level"] ?? "",
+					["icon"] = (string?)info["icon"] ?? "",
+					["modpackUrl"] = (string?)info["modpackUrl"] ?? "",
 					["modded"] = (bool)(info["modded"] ?? false)
 				});
 
 				SendStatus($"Attached to external {(isServer ? "server" : "client")} (PID {instancePid})", "success");
+				if (isServer && string.IsNullOrEmpty(controlToken))
+					SendStatus("External server attached without a launcher control token; logs/console may be unavailable. Restart the server with the current build.", "warning");
 			}
 			catch (Exception ex)
 			{
@@ -325,6 +331,53 @@ public partial class MessageHandler
 				SendStatus($"Detached from instance (PID {pid})", "info");
 			}
 		}
+	}
+
+	private static string? FindInstanceControlToken(int pid, int port, string address)
+	{
+		bool isLocal = string.Equals(address, "127.0.0.1", StringComparison.OrdinalIgnoreCase)
+			|| string.Equals(address, "localhost", StringComparison.OrdinalIgnoreCase)
+			|| string.Equals(address, "::1", StringComparison.OrdinalIgnoreCase);
+		if (!isLocal) return null;
+
+		try
+		{
+			string tempDir = Path.GetTempPath();
+			if (pid > 0)
+			{
+				string path = Path.Combine(tempDir, $"cypress_{pid}.port");
+				if (File.Exists(path))
+				{
+					try
+					{
+						var fileInfo = JObject.Parse(File.ReadAllText(path).Trim());
+						int filePort = (int)(fileInfo["port"] ?? 0);
+						string token = (string?)fileInfo["controlToken"] ?? "";
+						if (!string.IsNullOrEmpty(token) && (port <= 0 || filePort == port))
+							return token;
+					}
+					catch { }
+				}
+			}
+
+			if (port > 0)
+			{
+				foreach (string path in Directory.GetFiles(tempDir, "cypress_*.port"))
+				{
+					try
+					{
+						var fileInfo = JObject.Parse(File.ReadAllText(path).Trim());
+						int filePort = (int)(fileInfo["port"] ?? 0);
+						string token = (string?)fileInfo["controlToken"] ?? "";
+						if (filePort == port && (bool)(fileInfo["isServer"] ?? false) && !string.IsNullOrEmpty(token))
+							return token;
+					}
+					catch { }
+				}
+			}
+		}
+		catch { }
+		return null;
 	}
 
 	private static async Task<int> ReadDiscoveryPortAsync(int pid, int timeoutMs = 10000)

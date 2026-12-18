@@ -172,7 +172,7 @@ namespace Cypress
 		return SIDE_CHANNEL_DEFAULT_PORT;
 	}
 
-	void WriteDiscoveryFile(int port, const char* game, bool isServer)
+	void WriteDiscoveryFile(int port, const char* game, bool isServer, const char* controlToken)
 	{
 		char tempDir[MAX_PATH];
 		DWORD len = GetTempPathA(MAX_PATH, tempDir);
@@ -195,6 +195,8 @@ namespace Cypress
 			{"isServer", isServer},
 			{"createTime", std::string(createTimeHex)}
 		};
+		if (controlToken && controlToken[0])
+			j["controlToken"] = controlToken;
 
 		std::ofstream f(path);
 		if (f.is_open())
@@ -270,6 +272,7 @@ namespace Cypress
 		}
 
 		m_running = true;
+		m_controlToken = GenerateNonce();
 		char requireIdentityBuf[8] = {};
 		m_requireIdentity = GetEnvironmentVariableA("CYPRESS_REQUIRE_IDENTITY", requireIdentityBuf, sizeof(requireIdentityBuf)) > 0
 			&& strcmp(requireIdentityBuf, "1") == 0;
@@ -760,6 +763,25 @@ namespace Cypress
 				if (!info.level.empty()) response["level"] = info.level;
 				if (!info.mode.empty()) response["mode"] = info.mode;
 				SendToPeer(peer, response);
+				return;
+			}
+
+			if (type == "launcherAuth")
+			{
+				std::string token = msg.value("token", "");
+				if (m_controlToken.empty() || token.empty() || token != m_controlToken)
+				{
+					CYPRESS_LOGMESSAGE(LogLevel::Warning, "SideChannel: Launcher auth failed from {}", peer.ip);
+					SendToPeer(peer, { {"type", "authResult"}, {"ok", false}, {"msg", "invalid launcher token"} });
+					return;
+				}
+				peer.authenticated = true;
+				peer.isModerator = true;
+				peer.isGlobalMod = false;
+				peer.isLauncher = true;
+				peer.name = "__cypress_launcher__";
+				SendToPeer(peer, { {"type", "authResult"}, {"ok", true}, {"moderator", true} });
+				CYPRESS_LOGMESSAGE(LogLevel::Debug, "SideChannel: Launcher control authenticated from {}", peer.ip);
 				return;
 			}
 

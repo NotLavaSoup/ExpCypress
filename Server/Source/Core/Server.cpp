@@ -1229,7 +1229,7 @@ namespace Cypress
 		if (m_sideChannel.Start())
 		{
 			// Write discovery file so the launcher can find this instance
-			WriteDiscoveryFile(m_sideChannel.GetPort(), CYPRESS_GAME_NAME, true);
+			WriteDiscoveryFile(m_sideChannel.GetPort(), CYPRESS_GAME_NAME, true, m_sideChannel.GetControlToken().c_str());
 
 			// if proxied, start tunnel so relay can route side-channel connections to us
 			const char* proxyAddress = std::getenv("CYPRESS_PROXY_ADDRESS");
@@ -1522,10 +1522,15 @@ namespace Cypress
 				"Cypress.SetSetting"
 			};
 
-			bool allowed = false;
-			for (const char* prefix : playerMgmtPrefixes)
+			// The local launcher control connection may issue the same console
+			// commands as a normal launcher-owned server (stdin path).
+			bool allowed = peer.isLauncher;
+			if (!allowed)
 			{
-				if (matchesPrefix(cmd, prefix)) { allowed = true; break; }
+				for (const char* prefix : playerMgmtPrefixes)
+				{
+					if (matchesPrefix(cmd, prefix)) { allowed = true; break; }
+				}
 			}
 			if (!allowed && !peer.isGlobalMod)
 			{
@@ -1541,7 +1546,10 @@ namespace Cypress
 				return;
 			}
 
-			CYPRESS_LOGTOSERVER(LogLevel::Info, "Moderator {} executed: {}", peer.name, cmd);
+			// The local launcher peer is an internal control connection; do not
+			// expose its placeholder name in user-visible server logs.
+			if (!peer.isLauncher)
+				CYPRESS_LOGTOSERVER(LogLevel::Info, "Moderator {} executed: {}", peer.name, cmd);
 
 			// handle GetBans directly
 			if (cmd == "Cypress.GetBans")

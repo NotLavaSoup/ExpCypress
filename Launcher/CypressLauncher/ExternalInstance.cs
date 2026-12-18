@@ -24,11 +24,13 @@ public class ExternalInstance : IDisposable
     private readonly Action<int, string> _onOutput;
     private readonly Action<int> _onExit;
     private readonly object _writeLock = new();
+    private readonly string? _controlToken;
     private bool _disposed;
     private bool _connected;
+    private int _exitNotified;
 
     public ExternalInstance(int pid, string game, bool isServer, string address, int port,
-        Action<int, string> onOutput, Action<int> onExit)
+        Action<int, string> onOutput, Action<int> onExit, string? controlToken = null)
     {
         Pid = pid;
         Game = game;
@@ -38,6 +40,7 @@ public class ExternalInstance : IDisposable
         StartTime = DateTime.Now;
         _onOutput = onOutput;
         _onExit = onExit;
+        _controlToken = controlToken;
     }
 
     public bool Connect()
@@ -56,6 +59,18 @@ public class ExternalInstance : IDisposable
             _stream = _client.GetStream();
             _connected = true;
 
+            // A server's side-channel requires authentication before subscribing or
+            // accepting commands. The local launcher authenticates with the random
+            // token published in the server's temp discovery file.
+            if (IsServer && !string.IsNullOrEmpty(_controlToken))
+            {
+                var auth = new JObject
+                {
+                    ["type"] = "launcherAuth",
+                    ["token"] = _controlToken
+                };
+                SendRaw(auth.ToString(Newtonsoft.Json.Formatting.None) + "\n");
+            }
             SendRaw("{\"type\":\"subscribe\"}\n");
 
             _recvThread = new Thread(RecvLoop)
@@ -65,12 +80,15 @@ public class ExternalInstance : IDisposable
             };
             _recvThread.Start();
 
-            Thread monitorThread = new Thread(MonitorProcess)
+            if (HasMonitoredProcess)
             {
-                IsBackground = true,
-                Name = $"CypressMonitor-{Pid}"
-            };
-            monitorThread.Start();
+                Thread monitorThread = new Thread(MonitorProcess)
+                {
+                    IsBackground = true,
+                    Name = $"CypressMonitor-{Pid}"
+                };
+                monitorThread.Start();
+            }
 
             return true;
         }
@@ -102,7 +120,18 @@ public class ExternalInstance : IDisposable
                     buffer = buffer.Substring(pos + 1);
 
                     if (!string.IsNullOrEmpty(line))
-                        _onOutput(Pid, line);
+                    {
+                        bool forward = true;
+                        try
+                        {
+                            var parsed = JObject.Parse(line);
+                            if (parsed["t"] == null && parsed["type"] != null)
+                                forward = false;
+                        }
+                        catch { }
+                        if (forward)
+                            _onOutput(Pid, line);
+                    }
                 }
                 sb.Clear();
                 sb.Append(buffer);
@@ -115,27 +144,45 @@ public class ExternalInstance : IDisposable
         }
     }
 
+    private bool HasMonitoredProcess
+    {
+        get
+        {
+            if (Pid <= 0) return false;
+            return string.Equals(Address, "127.0.0.1", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(Address, "localhost", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(Address, "::1", StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    private void NotifyExit()
+    {
+        if (Interlocked.Exchange(ref _exitNotified, 1) == 0)
+            _onExit(Pid);
+    }
+
     private void MonitorProcess()
     {
         try
         {
-            while (_connected)
+            while (!_disposed)
             {
                 Thread.Sleep(2000);
+                if (_disposed) return;
                 try
                 {
-                    var proc = System.Diagnostics.Process.GetProcessById(Pid);
+                    using var proc = System.Diagnostics.Process.GetProcessById(Pid);
                     if (proc.HasExited)
                     {
                         _connected = false;
-                        _onExit(Pid);
+                        NotifyExit();
                         return;
                     }
                 }
                 catch (ArgumentException)
                 {
                     _connected = false;
-                    _onExit(Pid);
+                    NotifyExit();
                     return;
                 }
             }
@@ -181,7 +228,26 @@ public class ExternalInstance : IDisposable
         }
     }
 
-    public void Kill() => Disconnect();
+    public void Kill()
+    {
+        if (HasMonitoredProcess)
+        {
+            try
+            {
+                using var proc = System.Diagnostics.Process.GetProcessById(Pid);
+                if (!proc.HasExited)
+                {
+                    proc.Kill();
+                    return;
+                }
+            }
+            catch { }
+        }
+        // No local process to monitor (remote/manual attach): close the control
+        // connection and mark the instance as exited in the UI.
+        Disconnect();
+        NotifyExit();
+    }
 
     public void Disconnect()
     {

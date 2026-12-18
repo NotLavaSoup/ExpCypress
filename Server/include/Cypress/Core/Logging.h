@@ -20,6 +20,8 @@ extern LogLevel g_cypressLogLevel;
 
 void Cypress_SetLogLevel(LogLevel level);
 LogLevel Cypress_ParseLogLevel(const char* str);
+bool Cypress_ShouldPrintToConsole(LogLevel level);
+void Cypress_BroadcastLogEvent(const char* msg, LogLevel logLevel);
 
 constexpr const char* Cypress_LogLevelToStr(LogLevel inLevel)
 {
@@ -78,19 +80,22 @@ do { \
 	if (Cypress_IsEmbeddedMode()) { \
 		Cypress_EmitJsonLog(msg, logLevel); \
 	} else { \
-		std::cout << Cypress_GetColorForLogLevel(logLevel) \
-		<< "[Cypress-" \
-		<< CYPRESS_BUILD_CONFIG \
-		<< "] [" \
-		<< Cypress_LogLevelToStr(logLevel) \
-		<< "] [" \
-		<< __FILE__ \
-		<< ":" \
-		<< __LINE__ \
-		<< "] " \
-		<< msg \
-		<< "\x1B[0m" \
-		<< std::endl; \
+		if (Cypress_ShouldPrintToConsole(logLevel)) { \
+			std::cout << Cypress_GetColorForLogLevel(logLevel) \
+			<< "[Cypress-" \
+			<< CYPRESS_BUILD_CONFIG \
+			<< "] [" \
+			<< Cypress_LogLevelToStr(logLevel) \
+			<< "] [" \
+			<< __FILE__ \
+			<< ":" \
+			<< __LINE__ \
+			<< "] " \
+			<< msg \
+			<< "\x1B[0m" \
+			<< std::endl; \
+		} \
+		Cypress_BroadcastLogEvent(msg, logLevel); \
 	} \
 } while(0)
 #else
@@ -101,15 +106,18 @@ do { \
 	if (Cypress_IsEmbeddedMode()) { \
 		Cypress_EmitJsonLog(msg, logLevel); \
 	} else { \
-		std::cout << Cypress_GetColorForLogLevel(logLevel) \
-		<< "[Cypress-" \
-		<< CYPRESS_BUILD_CONFIG \
-		<< "] [" \
-		<< Cypress_LogLevelToStr(logLevel) \
-		<< "] " \
-		<< msg \
-		<< "\x1B[0m" \
-		<< std::endl; \
+		if (Cypress_ShouldPrintToConsole(logLevel)) { \
+			std::cout << Cypress_GetColorForLogLevel(logLevel) \
+			<< "[Cypress-" \
+			<< CYPRESS_BUILD_CONFIG \
+			<< "] [" \
+			<< Cypress_LogLevelToStr(logLevel) \
+			<< "] " \
+			<< msg \
+			<< "\x1B[0m" \
+			<< std::endl; \
+		} \
+		Cypress_BroadcastLogEvent(msg, logLevel); \
 	} \
 } while(0)
 #endif

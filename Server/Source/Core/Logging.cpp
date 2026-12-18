@@ -19,11 +19,9 @@ LogLevel Cypress_ParseLogLevel(const char* str);
 
 static LogLevel Cypress_GetInitialLogLevel()
 {
-#ifdef _DEBUG
-	LogLevel level = LogLevel::Debug;
-#else
+	// Keep debug output opt-in (CYPRESS_LOG_LEVEL=debug) so normal consoles and
+	// launcher log views do not show internal startup/debug noise.
 	LogLevel level = LogLevel::Info;
-#endif
 
 	const char* env = std::getenv("CYPRESS_LOG_LEVEL");
 	if (env && *env)
@@ -33,6 +31,26 @@ static LogLevel Cypress_GetInitialLogLevel()
 }
 
 LogLevel g_cypressLogLevel = Cypress_GetInitialLogLevel();
+
+static LogLevel Cypress_GetInitialConsoleLogLevel()
+{
+	// Standalone servers open their own console. Keep startup/info chatter off
+	// that console by default; launcher-attached log views still receive it.
+	LogLevel level = LogLevel::Warning;
+
+	const char* env = std::getenv("CYPRESS_CONSOLE_LOG_LEVEL");
+	if (env && *env)
+		level = Cypress_ParseLogLevel(env);
+
+	return level;
+}
+
+static LogLevel g_cypressConsoleLogLevel = Cypress_GetInitialConsoleLogLevel();
+
+bool Cypress_ShouldPrintToConsole(LogLevel level)
+{
+	return level >= g_cypressConsoleLogLevel;
+}
 
 void Cypress_SetLogLevel(LogLevel level)
 {
@@ -146,6 +164,24 @@ static void BroadcastToSubscribers(const nlohmann::json& msg)
 		g_program->GetClient()->GetClientListener()->BroadcastEvent(msg);
 }
 
+// Non-embedded servers write plain-text logs to their own console. Forward the
+// same entries to attached launcher subscribers without duplicating stdout.
+void Cypress_BroadcastLogEvent(const char* msg, LogLevel logLevel)
+{
+	if (!g_program) return;
+	BroadcastToSubscribers(nlohmann::json{
+		{"t", "log"}, {"lvl", Cypress_LogLevelToStr(logLevel)}, {"msg", msg}, {"ts", GetTimestampMs()}
+	});
+}
+
+static void BroadcastServerLogEvent(const char* msg, LogLevel logLevel)
+{
+	if (!g_program) return;
+	BroadcastToSubscribers(nlohmann::json{
+		{"t", "srv"}, {"lvl", Cypress_LogLevelToStr(logLevel)}, {"msg", msg}, {"ts", GetTimestampMs()}
+	});
+}
+
 void Cypress_EmitJsonLog(const char* msg, LogLevel logLevel)
 {
 	std::string escaped = JsonEscapeString(msg);
@@ -246,7 +282,10 @@ void Cypress_LogToServer(const char* msg, const char* fileName, int lineNumber, 
     HWND listBox = pServer->GetListBox();
 
     if (listBox == NULL)
-        std::cout << "\x1B[36m[SrvLog]" << formattedLog.c_str() << "\x1B[0m";
+    {
+        if (Cypress_ShouldPrintToConsole(logLevel))
+            std::cout << "\x1B[36m[SrvLog]" << formattedLog.c_str() << "\x1B[0m";
+    }
     else
     {
         if (pServer->GetServerLogEnabled())
@@ -271,7 +310,10 @@ void Cypress_LogToServer(const char* msg, const char* fileName, int lineNumber, 
     std::string formattedLog = std::format("{} [{}] [{}:{}] {}", timePrefix, Cypress_LogLevelToStr(logLevel), filePath, lineNumber, msg);
 
     if (*g_listBox == NULL)
-        std::cout << "\x1B[36m[SrvLog]" << formattedLog.c_str() << "\x1B[0m";
+    {
+        if (Cypress_ShouldPrintToConsole(logLevel))
+            std::cout << "\x1B[36m[SrvLog]" << formattedLog.c_str() << "\x1B[0m";
+    }
     else
     {
         if(g_program->GetServer()->GetServerLogEnabled())
@@ -288,4 +330,6 @@ void Cypress_LogToServer(const char* msg, const char* fileName, int lineNumber, 
     }
 #endif // CYPRESS_BFN
 #endif // HAS_DEDICATED_SERVER
+
+    BroadcastServerLogEvent(msg, logLevel);
 }

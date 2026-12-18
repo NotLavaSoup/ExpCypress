@@ -18,7 +18,7 @@ namespace Cypress
 	int GetSideChannelPort();
 
 	// discovery file at %TEMP%\cypress_<PID>.port
-	void WriteDiscoveryFile(int port, const char* game, bool isServer);
+	void WriteDiscoveryFile(int port, const char* game, bool isServer, const char* controlToken = nullptr);
 	void DeleteDiscoveryFile();
 
 	struct SideChannelPeer
@@ -31,6 +31,7 @@ namespace Cypress
 		bool authenticated = false;
 		bool isModerator = false;
 		bool isGlobalMod = false; // true if granted via global mod challenge, false if local server mod
+		bool isLauncher = false; // local launcher control connection authenticated with the discovery token
 		bool subscribed = false;
 		std::string recvBuf;
 		std::string challengeNonce; // server sends this on connect, client must prove hwid ownership
@@ -75,6 +76,7 @@ namespace Cypress
 		void Stop();
 		bool IsRunning() const { return m_running; }
 		int GetPort() const { return m_port; }
+		const std::string& GetControlToken() const { return m_controlToken; }
 
 		void Broadcast(const nlohmann::json& msg);
 		void BroadcastEvent(const nlohmann::json& msg); // subscribed peers only
@@ -117,6 +119,7 @@ namespace Cypress
 		SOCKET m_listenSock = INVALID_SOCKET;
 		bool m_running = false;
 		int m_port = 0;
+		std::string m_controlToken; // local launcher attach token, written to the discovery file
 		std::thread m_acceptThread;
 
 		mutable std::recursive_mutex m_peersMutex;
