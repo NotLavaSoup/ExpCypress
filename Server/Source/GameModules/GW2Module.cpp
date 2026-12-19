@@ -43,6 +43,7 @@ void Cypress::GW2Module::InitGameHooks()
 	INIT_HOOK(fb_ServerPlayerManager_ctor, 0x140616100);
 	INIT_HOOK(fb_StringHashMap_lookup, 0x14059F1F0);
 	INIT_HOOK(fb_PlayerTableCtor, 0x140EBBB20);
+	INIT_HOOK(fb_ServerPVZRoundOverListener, 0x140EBAA30);
 	INIT_HOOK(fb_ServerPlayer_disconnect, OFFSET_SERVERPLAYER_DISCONNECT);
 	INIT_HOOK(fb_OnlineManager_connectToAddress, OFFSET_FB_ONLINEMANAGER_CONNECTTOADDRESS);
 

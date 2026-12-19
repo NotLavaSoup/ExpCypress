@@ -165,6 +165,19 @@ DECLARE_HOOK(
 	void* a4,
 	void* a5
 );
+
+// Server-side round-over message listener. Garden Ops, Graveyard Ops and both
+// Boss Hunt modes reach the post-round "waiting for server" screen before the
+// normal Reset event fires. Schedule the next playlist level after a short
+// delay so clients leave that screen and rotate directly.
+DECLARE_HOOK(
+	fb_ServerPVZRoundOverListener,
+	__fastcall,
+	void,
+
+	void* thisPtr,
+	void* message
+);
 #endif
 
 #ifdef CYPRESS_BFN

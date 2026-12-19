@@ -23,6 +23,16 @@
 
 static constexpr int MAX_NAME_LENGTH = 32;
 
+#ifdef CYPRESS_GW2
+// Playlist rotation is requested when ServerRoundOverMessage arrives, then
+// executed by the server update loop 15 seconds later so the client can leave
+// the round-over transition cleanly before the next map load starts.
+static constexpr ULONGLONG kPlaylistRotationDelayMs = 15000;
+static bool s_playlistRotationPending = false;
+static ULONGLONG s_playlistRotationDueTick = 0;
+static void StartNextPlaylistLevel(Cypress::Server* server);
+#endif
+
 static std::mutex g_multiboxMutex;
 static std::unordered_map<std::string, std::string> g_activeMachineIds; // machineId -> playerName
 static std::unordered_map<std::string, std::string> g_playerMachineIds; // playerName -> machineId
@@ -259,6 +269,14 @@ DEFINE_HOOK(
 	if (g_program->IsServer())
 	{
 		Cypress::Server* server = g_program->GetServer();
+#ifdef CYPRESS_GW2
+		if (s_playlistRotationPending && GetTickCount64() >= s_playlistRotationDueTick)
+		{
+			s_playlistRotationPending = false;
+			if (server != nullptr && server->IsUsingPlaylist())
+				StartNextPlaylistLevel(server);
+		}
+#endif
 		server->UpdateStatus(thisPtr, ptrread<float>(params, CYPRESS_GW_SELECT(0x18, 0x28, 0)));
 		server->TickPlayerMetadata();
 
@@ -523,6 +541,10 @@ DEFINE_HOOK(
 	bool forceReloadResources
 )
 {
+#ifdef CYPRESS_GW2
+	s_playlistRotationPending = false;
+	s_playlistRotationDueTick = 0;
+#endif
 	Cypress::Server* server = g_program->GetServer();
 	if (server->GetIsLoadRequestFromLevelControl() && server->IsUsingPlaylist())
 	{
@@ -904,6 +926,100 @@ DEFINE_HOOK(
 			usedSlots, capacitySlots);
 	}
 	return result;
+}
+
+static bool ContainsIgnoreCase(const std::string& text, const char* token)
+{
+	if (token == nullptr || token[0] == '\0')
+		return false;
+	const size_t tokenLength = strlen(token);
+	if (text.size() < tokenLength)
+		return false;
+	for (size_t i = 0; i + tokenLength <= text.size(); ++i)
+	{
+		if (_strnicmp(text.c_str() + i, token, tokenLength) == 0)
+			return true;
+	}
+	return false;
+}
+
+// Only these GW2 co-op round modes use the post-round screen that otherwise
+// waits for a manual launch click before the next map is loaded.
+static bool IsEarlyLoadGameMode(const std::string& gameMode)
+{
+	if (gameMode.empty())
+		return false;
+	return ContainsIgnoreCase(gameMode, "GardenOps")
+		|| ContainsIgnoreCase(gameMode, "GraveyardOps")
+		|| ContainsIgnoreCase(gameMode, "CommunityBossHunt")
+		|| ContainsIgnoreCase(gameMode, "BossHunt");
+}
+
+static std::string GetCurrentRoundGameMode(Cypress::Server* server)
+{
+	// Read the currently loaded level setup's GameMode inclusion option.
+	fb::ServerGameContext* gameContext = fb::ServerGameContext::GetInstance();
+	if (gameContext != nullptr && gameContext->getLevel() != nullptr)
+	{
+		auto* levelSetup = reinterpret_cast<fb::LevelSetup*>(uintptr_t(gameContext->getLevel()) + 0x28);
+		const char* mode = levelSetup->getInclusionOption("GameMode");
+		if (mode != nullptr)
+			return std::string(mode);
+	}
+
+	// Fallback to the current playlist setup.
+	if (server != nullptr)
+	{
+		const auto* currentSetup = server->GetServerPlaylist()->GetCurrentSetup();
+		if (currentSetup != nullptr && !currentSetup->GameMode.empty())
+			return currentSetup->GameMode;
+	}
+	return {};
+}
+
+static void StartNextPlaylistLevel(Cypress::Server* server)
+{
+	if (server == nullptr || !server->IsUsingPlaylist())
+		return;
+	fb::LevelSetup nextLevelSetup;
+	const auto nextSetup = server->GetServerPlaylist()->GetNextSetup();
+	server->LevelSetupFromPlaylistSetup(&nextLevelSetup, nextSetup);
+	server->ApplySettingsFromPlaylistSetup(nextSetup);
+	fb::PostServerLoadLevelMessage(&nextLevelSetup, true, false);
+	CYPRESS_LOGTOSERVER(LogLevel::Info, "Playlist: rotating directly from round-over (bypassing post-round wait)");
+}
+
+DEFINE_HOOK(
+	fb_ServerPVZRoundOverListener,
+	__fastcall,
+	void,
+
+	void* thisPtr,
+	void* message
+)
+{
+	Orig_fb_ServerPVZRoundOverListener(thisPtr, message);
+	if (message == nullptr || !g_program->IsServer())
+		return;
+	// fb::Message::m_type is at +0xC; ServerRoundOverMessage is 0x16BABB47.
+	const int messageType = *reinterpret_cast<int*>(static_cast<unsigned char*>(message) + 0xC);
+	if (messageType != static_cast<int>(0x16BABB47))
+		return;
+	Cypress::Server* server = g_program->GetServer();
+	if (server == nullptr || !server->IsUsingPlaylist() || s_playlistRotationPending)
+		return;
+
+	const std::string gameMode = GetCurrentRoundGameMode(server);
+	if (!IsEarlyLoadGameMode(gameMode))
+	{
+		std::string modeForLog = gameMode.empty() ? "<unknown>" : gameMode;
+		CYPRESS_LOGTOSERVER(LogLevel::Info, "Playlist: early rotation skipped for unsupported game mode '{}'", modeForLog);
+		return;
+	}
+
+	s_playlistRotationPending = true;
+	s_playlistRotationDueTick = GetTickCount64() + kPlaylistRotationDelayMs;
+	CYPRESS_LOGTOSERVER(LogLevel::Info, "Playlist: early rotation scheduled {}s after round-over (mode: {})", kPlaylistRotationDelayMs / 1000, gameMode);
 }
 #endif
 
