@@ -148,6 +148,13 @@ public partial class MessageHandler
 
 	private bool GameRequiresPatchedExe(string filepath, ref bool failed)
 	{
+		// GW1 launches the overlay-supplied GW1.PreEAAC.exe; the recognized
+		// retail exe is never used for launching and no patching is involved.
+		if (m_selectedGame == PVZGame.GW1)
+		{
+			failed = false;
+			return false;
+		}
 		try
 		{
 			DateTimeOffset timestamp = DateTimeOffset.FromUnixTimeSeconds(PEFile.GetNTHeaderFromPE(filepath).TimeDateStamp);

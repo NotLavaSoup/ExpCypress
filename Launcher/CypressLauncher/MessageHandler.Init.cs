@@ -167,6 +167,22 @@ public partial class MessageHandler
 		}
 	}
 
+	private bool IsValidGameDirectory(string? path)
+	{
+		if (string.IsNullOrEmpty(path) || !Directory.Exists(path)) return false;
+		if (File.Exists(Path.Combine(path, s_gameToExecutableName[m_selectedGame]))) return true;
+		if (m_selectedGame == PVZGame.GW1)
+		{
+			// Old layout: legacy executable is still named PVZ.PreEAAC.exe.
+			if (File.Exists(Path.Combine(path, "PVZ.PreEAAC.exe"))) return true;
+			// Updated layout: GW1.PreEAAC.exe will be supplied by the GW1_PreEAAC overlay.
+			if (File.Exists(Path.Combine(path, "PVZ.Main_Win64_Retail.exe"))
+				&& File.Exists(Path.Combine(AppContext.BaseDirectory, "GW1_PreEAAC", "GW1.PreEAAC.exe")))
+				return true;
+		}
+		return false;
+	}
+
 	private void OnSelectGameDir()
 	{
 #if WINDOWS
@@ -200,7 +216,7 @@ public partial class MessageHandler
 			if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK &&
 				!string.IsNullOrWhiteSpace(dialog.SelectedPath))
 			{
-				if (File.Exists(Path.Combine(dialog.SelectedPath, s_gameToExecutableName[m_selectedGame])))
+				if (IsValidGameDirectory(dialog.SelectedPath))
 					selected = dialog.SelectedPath;
 			}
 		});
@@ -231,7 +247,7 @@ public partial class MessageHandler
 		foreach (string basePath in searchPaths)
 		{
 			string candidate = Path.Combine(basePath, gameDirName);
-			if (Directory.Exists(candidate) && File.Exists(Path.Combine(candidate, s_gameToExecutableName[m_selectedGame])))
+			if (IsValidGameDirectory(candidate))
 				return candidate;
 		}
 		return null;
@@ -254,8 +270,7 @@ public partial class MessageHandler
 				_ => null
 			};
 			if (gameKey?.GetValue("Install Dir") is string path
-				&& Directory.Exists(path)
-				&& File.Exists(Path.Combine(path, s_gameToExecutableName[m_selectedGame])))
+				&& IsValidGameDirectory(path))
 				return path;
 		}
 		return null;
@@ -283,7 +298,7 @@ public partial class MessageHandler
 		foreach (string basePath in searchPaths)
 		{
 			string candidate = Path.Combine(basePath, gameDirName);
-			if (Directory.Exists(candidate) && File.Exists(Path.Combine(candidate, s_gameToExecutableName[m_selectedGame])))
+			if (IsValidGameDirectory(candidate))
 			{
 				m_gameDirectory = candidate;
 				Send(new JObject { ["type"] = "gameDir", ["path"] = candidate });
@@ -313,8 +328,7 @@ public partial class MessageHandler
 			};
 
 			if (gameKey?.GetValue("Install Dir") is string path
-				&& Directory.Exists(path)
-				&& File.Exists(Path.Combine(path, s_gameToExecutableName[m_selectedGame])))
+				&& IsValidGameDirectory(path))
 			{
 				m_gameDirectory = path;
 				Send(new JObject { ["type"] = "gameDir", ["path"] = path });

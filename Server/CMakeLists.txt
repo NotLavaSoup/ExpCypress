@@ -166,3 +166,13 @@ target_link_libraries(Cypress PRIVATE
 target_compile_options(Cypress PRIVATE
         $<$<CONFIG:Release>:/O2>
 )
+
+# GW1 pre-EAAC compatibility backup. The launcher overlays these files into the
+# updated GW1 game directory when starting a GW1 server/client, then restores
+# the updated files on exit. Copy the bundle next to the built Cypress DLL.
+add_custom_command(TARGET Cypress POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/Resources/GW1_PreEAAC"
+        "$<TARGET_FILE_DIR:Cypress>/GW1_PreEAAC"
+        COMMENT "Copying GW1_PreEAAC compatibility backup"
+)

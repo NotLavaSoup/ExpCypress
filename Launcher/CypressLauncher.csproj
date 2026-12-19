@@ -69,6 +69,10 @@
     <Content Include="assets\translations\**\*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <!-- GW1 pre-EAAC backup is produced by the Server build (Server/Resources/GW1_PreEAAC). -->
+    <Content Include="..\Server\Resources\GW1_PreEAAC\**" Link="GW1_PreEAAC\%(RecursiveDir)%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="NSec.Cryptography" Version="24.4.0" />

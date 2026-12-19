@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 
@@ -12,6 +13,30 @@ namespace CypressLauncher;
 
 public partial class MessageHandler
 {
+	/// <summary>
+	/// GW1's December EA update added anti-cheat to PVZ.Main_Win64_Retail.exe.
+	/// Directory recognition still uses PVZ.Main_Win64_Retail.exe
+	/// (s_gameToExecutableName), but the process launched for GW1 is
+	/// GW1.PreEAAC.exe, supplied temporarily by the GW1_PreEAAC overlay.
+	/// Old-layout directories without the updated retail exe can still use
+	/// their existing PVZ.PreEAAC.exe directly.
+	/// </summary>
+	private string ResolveGameExecutableName()
+	{
+		if (m_selectedGame == PVZGame.GW1)
+		{
+			string oldExeName = "GW1.PreEAAC.exe";
+			string bundleExe = Path.Combine(AppContext.BaseDirectory, "GW1_PreEAAC", oldExeName);
+			string retailExe = Path.Combine(m_gameDirectory, "PVZ.Main_Win64_Retail.exe");
+			string preEaacExe = Path.Combine(m_gameDirectory, "PVZ.PreEAAC.exe");
+			if (File.Exists(Path.Combine(m_gameDirectory, oldExeName))) return oldExeName;
+			if (File.Exists(bundleExe) && File.Exists(retailExe))
+				return oldExeName; // LaunchGame applies the GW1_PreEAAC overlay before starting
+			if (File.Exists(preEaacExe)) return "PVZ.PreEAAC.exe";
+		}
+		return s_gameToExecutableName[m_selectedGame];
+	}
+
 	private void OnJoin(JObject msg)
 	{
 		long now = Environment.TickCount64;
@@ -78,7 +103,7 @@ public partial class MessageHandler
 
 		SaveCurrentFormData(msg);
 
-		string exeName = s_gameToExecutableName[m_selectedGame];
+		string exeName = ResolveGameExecutableName();
 		bool failed = false;
 		if (GameRequiresPatchedExe(Path.Combine(m_gameDirectory, exeName), ref failed) && !failed)
 		{
@@ -217,7 +242,7 @@ public partial class MessageHandler
 
 		SaveCurrentFormData(msg);
 
-		string exeName = s_gameToExecutableName[m_selectedGame];
+		string exeName = ResolveGameExecutableName();
 		bool failed = false;
 		if (GameRequiresPatchedExe(Path.Combine(m_gameDirectory, exeName), ref failed) && !failed)
 		{
@@ -553,18 +578,23 @@ public partial class MessageHandler
 		PVZGame capturedGame = m_selectedGame;
 		string capturedGameDir = m_gameDirectory;
 
+		if (capturedGame == PVZGame.GW1)
+			AcquireGw1CompatOverlay();
+
 		try
 		{
 			process.Start();
 		}
 		catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 2)
 		{
+			if (capturedGame == PVZGame.GW1) ReleaseGw1CompatOverlay();
 			ClearProxyEnvironment();
 			SendStatus("Game executable not found.", "error");
 			return;
 		}
 		catch (Exception ex)
 		{
+			if (capturedGame == PVZGame.GW1) ReleaseGw1CompatOverlay();
 			ClearProxyEnvironment();
 			SendStatus("Failed to launch: " + ex.Message, "error");
 			return;
@@ -651,6 +681,7 @@ public partial class MessageHandler
 				Environment.SetEnvironmentVariable("CYPRESS_IDENTITY_JWT", null);
 				Environment.SetEnvironmentVariable("CYPRESS_IDENTITY_KEY", null);
 				ClearProxyEnvironment();
+				if (capturedGame == PVZGame.GW1) ReleaseGw1CompatOverlay();
 				if (capturedGame < PVZGame.BFN)
 				{
 					try { File.Delete(Path.Combine(capturedGameDir, "CryptBase.dll")); } catch { }
@@ -658,7 +689,15 @@ public partial class MessageHandler
 
 				if (isLastForThisGame)
 				{
-					try { File.Delete(Path.Combine(capturedGameDir, s_destDLLName)); } catch { }
+					// A just-killed ActivationUI helper may release dinput8 a moment
+					// later; retry briefly so a fast open/close cycle doesn't leave it.
+					string dllPath = Path.Combine(capturedGameDir, s_destDLLName);
+					for (int i = 0; i < 12 && File.Exists(dllPath); i++)
+					{
+						try { File.Delete(dllPath); break; }
+						catch { Thread.Sleep(150); }
+					}
+					if (File.Exists(dllPath)) ScheduleDinput8Cleanup(dllPath, capturedGame);
 				}
 
 				try
