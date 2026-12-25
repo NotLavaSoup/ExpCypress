@@ -216,6 +216,8 @@
   "host.password_label": "Пароль Сервера",
   "host.password_placeholder": "Оставь пустым для открытого сервера",
   "host.max_players_label": "Максимальное кол-во игроков",
+  "host.auto_restart_label": "Автоперезапуск после сбоя",
+  "host.auto_restart_hint": "Если сервер завершается с кодом, отличным от 0xFFFFFFFF (например, после сбоя), он автоматически перезапустится через 10 секунд с исходными настройками запуска.",
   "host.decentralized_label": "Децентрализировано",
   "host.listed_browser_label": "Отображение в браузере серверов",
   "host.listed_browser_hint": "Когда включено, твой сервер появиться в публичном браузере серверов Cypress.",

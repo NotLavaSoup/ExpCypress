@@ -217,6 +217,8 @@
   "host.password_label": "Server Password",
   "host.password_placeholder": "Leave blank for open server",
   "host.max_players_label": "Max Players",
+  "host.auto_restart_label": "Auto-restart after crash",
+  "host.auto_restart_hint": "When the server exits with a code other than 0xFFFFFFFF (for example after a crash), relaunch it 10 seconds later with the original startup settings.",
   "host.decentralized_label": "Decentralized",
   "host.listed_browser_label": "Listed in Server Browser",
   "host.listed_browser_hint": "When enabled, your server will appear in the public Cypress server browser.",

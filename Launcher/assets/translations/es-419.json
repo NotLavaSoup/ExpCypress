@@ -215,6 +215,8 @@
   "host.password_label": "Contraseña del servidor",
   "host.password_placeholder": "Déjalo en blanco para un servidor abierto",
   "host.max_players_label": "Máximo de Jugadores",
+  "host.auto_restart_label": "Reiniciar tras un fallo",
+  "host.auto_restart_hint": "Si el servidor finaliza con un código distinto de 0xFFFFFFFF (por ejemplo, tras un fallo), se reiniciará automáticamente 10 segundos después con la configuración inicial.",
   "host.decentralized_label": "Servidor descentralizado",
   "host.listed_browser_label": "Publicar en la Lista de Servidores",
   "host.listed_browser_hint": "Al estar activado, tu servidor aparecerá en la lista de servidores públicos de Cypress.",

@@ -14,6 +14,9 @@ namespace CypressLauncher;
 
 public partial class MessageHandler
 {
+	private const int ServerAutoRestartDelaySeconds = 10;
+	private const uint NoAutoRestartExitCode = 0xFFFFFFFFu;
+
 	/// <summary>
 	/// GW1's December EA update added anti-cheat to PVZ.Main_Win64_Retail.exe.
 	/// Directory recognition still uses PVZ.Main_Win64_Retail.exe
@@ -173,10 +176,10 @@ public partial class MessageHandler
 		LaunchGame(exeName, launchArgs, msg: msg);
 	}
 
-	private void OnStartServer(JObject msg)
+	private void OnStartServer(JObject msg, bool isAutoRestart = false)
 	{
 		long now = Environment.TickCount64;
-		if (now - m_lastLaunchTicks < 3000) return;
+		if (!isAutoRestart && now - m_lastLaunchTicks < 3000) return;
 		m_lastLaunchTicks = now;
 		string deviceIP = ((string?)msg["deviceIP"]) ?? "";
 		string hostConnectionMode = ((string?)msg["hostConnectionMode"]) ?? "Direct";
@@ -578,6 +581,9 @@ public partial class MessageHandler
 		string game = m_selectedGame.ToString();
 		PVZGame capturedGame = m_selectedGame;
 		string capturedGameDir = m_gameDirectory;
+		JObject? autoRestartMessage = null;
+		if (isServer && (bool)(msg?["autoRestartAfterCrash"] ?? false))
+			autoRestartMessage = (JObject?)msg?.DeepClone();
 
 		if (capturedGame == PVZGame.GW1)
 			AcquireGw1CompatOverlay();
@@ -732,6 +738,21 @@ public partial class MessageHandler
 					SendStatus($"Game exited with code {exitCode:X}", "info");
 				}
 				catch { }
+
+				if (autoRestartMessage != null
+					&& unchecked((uint)exitCode) != NoAutoRestartExitCode
+					&& !m_shuttingDown)
+				{
+					try
+					{
+						SendStatus($"Server exited with code 0x{exitCode:X}; auto-restarting in 10 seconds with the original settings...", "warning");
+						_ = ScheduleServerAutoRestart(autoRestartMessage, capturedGame, capturedGameDir);
+					}
+					catch (Exception ex)
+					{
+						LauncherLog.Exception("[auto-restart] Could not schedule server restart", ex);
+					}
+				}
 			},
 			fileLog: instanceLog
 		);
@@ -851,6 +872,43 @@ public partial class MessageHandler
 				if (listedInBrowser)
 					StartHeartbeat(heartbeatData, launchedPid);
 			});
+		}
+	}
+
+	/// <summary>
+	/// Called when a server with auto-restart enabled exits with a code other than
+	/// 0xFFFFFFFF. Re-runs OnStartServer with the exact message captured at the
+	/// original launch after a 10 second delay.
+	/// </summary>
+	private async Task ScheduleServerAutoRestart(JObject originalMessage, PVZGame game, string gameDirectory)
+	{
+		try
+		{
+			await Task.Delay(ServerAutoRestartDelaySeconds * 1000);
+			if (m_shuttingDown) return;
+
+			LauncherLog.Info($"[auto-restart] Restarting crashed server with original settings (game={game})");
+			PVZGame previousGame = m_selectedGame;
+			string previousGameDirectory = m_gameDirectory;
+			try
+			{
+				// OnStartServer reads these fields. Use the values captured at launch
+				// so switching the selected game/folder in the UI while the server was
+				// running cannot change the restarted server's setup.
+				m_selectedGame = game;
+				m_gameDirectory = gameDirectory;
+				OnStartServer((JObject)originalMessage.DeepClone(), isAutoRestart: true);
+			}
+			finally
+			{
+				m_selectedGame = previousGame;
+				m_gameDirectory = previousGameDirectory;
+			}
+		}
+		catch (Exception ex)
+		{
+			LauncherLog.Exception("[auto-restart] Failed to restart server", ex);
+			SendStatus("Auto-restart failed: " + ex.Message, "error");
 		}
 	}
 

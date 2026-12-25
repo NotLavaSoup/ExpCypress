@@ -215,6 +215,8 @@
   "host.password_label": "伺服器密碼",
   "host.password_placeholder": "留空即為公開伺服器",
   "host.max_players_label": "最大玩家人數",
+  "host.auto_restart_label": "崩潰後自動重啟",
+  "host.auto_restart_hint": "當伺服器以 0xFFFFFFFF 以外的退出代碼退出時（例如崩潰），將在 10 秒後使用最初的啟動設定自動重新啟動伺服器。",
   "host.decentralized_label": "獨立伺服器",
   "host.listed_browser_label": "於伺服器大廳顯示",
   "host.listed_browser_hint": "開啟後，你的伺服器會展示在公開Cypress伺服器大廳內。",

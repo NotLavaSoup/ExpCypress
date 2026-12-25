@@ -172,6 +172,7 @@ function doStartServer() {
         blockIdNames: document.getElementById('blockIdNames').checked,
         requireCypressAccount: document.getElementById('requireCypressAccount').checked,
         allowGlobalMods: document.getElementById('allowGlobalMods').checked,
+        autoRestartAfterCrash: document.getElementById('autoRestartAfterCrash').checked,
         modpackUrl: document.getElementById('modpackUrl').value,
         vpnType: document.getElementById('hostVpnEnabled').checked ? document.getElementById('hostVpnType').value : '',
         vpnNetwork: document.getElementById('hostVpnEnabled').checked ? document.getElementById('hostVpnNetwork').value : '',

@@ -215,6 +215,8 @@
   "host.password_label": "服务器密码",
   "host.password_placeholder": "若为空则为公开服务器",
   "host.max_players_label": "最大玩家数量",
+  "host.auto_restart_label": "崩溃后自动重启",
+  "host.auto_restart_hint": "当服务器以 0xFFFFFFFF 以外的退出代码退出时（例如崩溃），将在 10 秒后使用最初的启动设置自动重启服务器。",
   "host.decentralized_label": "自由服务器",
   "host.listed_browser_label": "在服务器大厅中显示",
   "host.listed_browser_hint": "启用后，您的服务器会出现在公开的Cypress服务器大厅中。",

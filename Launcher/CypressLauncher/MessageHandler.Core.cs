@@ -85,6 +85,7 @@ public partial class MessageHandler
 	private readonly Dictionary<int, ExternalInstance> m_externalInstances = new();
 	private readonly object m_instanceLock = new();
 	private long m_lastLaunchTicks = 0;
+	private volatile bool m_shuttingDown;
 
 	private static string MASTER_SERVER_URL => LauncherConfig.MasterUrl;
 	private readonly Dictionary<int, HeartbeatState> m_heartbeats = new();
@@ -134,6 +135,7 @@ public partial class MessageHandler
 
 	public void KillAllInstances(bool skipHeartbeatShutdown = false)
 	{
+		m_shuttingDown = true;
 		if (!skipHeartbeatShutdown) ShutdownHeartbeats();
 		lock (m_instanceLock)
 		{
