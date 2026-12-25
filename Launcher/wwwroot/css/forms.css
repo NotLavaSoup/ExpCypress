@@ -207,6 +207,20 @@
     left: 18px;
     background: white;
 }
+#centralizedFeaturesGroup.decentralized-disabled > .form-group {
+    opacity: 0.45;
+}
+#centralizedFeaturesGroup.decentralized-disabled .toggle-row {
+    cursor: not-allowed;
+    color: var(--text-muted);
+}
+#centralizedFeaturesGroup.decentralized-disabled .toggle-input:disabled + .toggle-slider {
+    background: var(--bg-input);
+    border-color: var(--border);
+}
+#centralizedFeaturesGroup.decentralized-disabled .toggle-input:disabled + .toggle-slider::after {
+    background: var(--text-muted);
+}
 .btn {
     display: inline-flex;
     align-items: center;

@@ -116,8 +116,12 @@ function onEmancipationToggled() {
     const on = document.getElementById('emancipated').checked;
     const group = document.getElementById('centralizedFeaturesGroup');
     if (!group) return;
-    group.style.opacity = on ? '0.35' : '';
-    group.style.pointerEvents = on ? 'none' : '';
+    // display:contents has no box for opacity/pointer-events to take effect on.
+    // Disable the real checkbox controls and style their rows/sliders directly.
+    group.classList.toggle('decentralized-disabled', on);
+    group.querySelectorAll('input.toggle-input').forEach(function (input) {
+        input.disabled = on;
+    });
 }
 
 function startServer() {
@@ -272,6 +276,7 @@ function loadUserData(data) {
     syncRelayUi('join');
     syncRelayUi('host');
     updateDetectedDeviceIpNote();
+    onEmancipationToggled();
 }
 
 function showStatus(text, level) {

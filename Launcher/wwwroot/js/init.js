@@ -12,6 +12,7 @@
     syncSegmentedGroup('hostedModePicker');
     syncRelayUi('join');
     syncRelayUi('host');
+    onEmancipationToggled();
     syncFloatingFooter('join');
     initMotdEditor();
     buildMotdColorPresets();
