@@ -5,7 +5,7 @@
     <TargetFrameworks>net8.0;net8.0-windows</TargetFrameworks>
     <Configurations>Debug;Release</Configurations>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <Version>2.0.1</Version>
+    <Version>2.1.3</Version>
     <Company>CypressLauncher</Company>
     <Product>CypressLauncher</Product>
   </PropertyGroup>
