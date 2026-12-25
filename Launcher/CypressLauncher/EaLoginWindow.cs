@@ -24,7 +24,6 @@ internal sealed class EaLoginWindow : Form
 	private readonly string m_redirectUri;
 	private readonly WebView2 m_webView;
 	private readonly TaskCompletionSource<EaLoginWindowResult> m_tcs;
-	private readonly string m_logPath;
 	private bool m_completed;
 
 	private EaLoginWindow(string authUrl, string redirectUri, TaskCompletionSource<EaLoginWindowResult> tcs)
@@ -32,7 +31,6 @@ internal sealed class EaLoginWindow : Form
 		m_authUrl = authUrl;
 		m_redirectUri = redirectUri;
 		m_tcs = tcs;
-		m_logPath = Path.Combine(Path.GetTempPath(), "cypress_ea_auth.log");
 
 		Text = "EA Sign In";
 		StartPosition = FormStartPosition.CenterScreen;
@@ -353,11 +351,7 @@ internal sealed class EaLoginWindow : Form
 
 	private void Log(string message)
 	{
-		try
-		{
-			File.AppendAllText(m_logPath, $"[{DateTime.Now:O}] {message}{Environment.NewLine}");
-		}
-		catch { }
+		LauncherLog.Info("[EA login] " + message);
 	}
 }
 #endif

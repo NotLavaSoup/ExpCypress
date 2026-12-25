@@ -55,10 +55,13 @@ internal static class Program
 	[STAThread]
 	private static void Main(string[] args)
 	{
+		LauncherLog.Initialize(args);
+		LauncherLog.Info("Main entered");
 		try
 		{
 			// ensure working directory is the app folder (start menu shortcuts set it to system32)
 			Environment.CurrentDirectory = AppContext.BaseDirectory;
+			LauncherLog.Info("CurrentDirectory set to: " + Environment.CurrentDirectory);
 
 			if (args.Length > 0)
 			{
@@ -66,21 +69,28 @@ internal static class Program
 				// print a newline so output starts on a fresh line after the prompt
 				Console.WriteLine();
 				Environment.ExitCode = PatchCli.Run(args);
+				LauncherLog.Info("Patch CLI exiting with code " + Environment.ExitCode);
 				FreeConsole();
 				return;
 			}
 
 #if WINDOWS
 			SetCurrentProcessExplicitAppUserModelID("CypressLauncher.App");
+			LauncherLog.Info("AppUserModelID set");
 #endif
 
+			LauncherLog.Info("Creating MessageHandler...");
 			var handler = new MessageHandler();
+			LauncherLog.Info("Building embedded launcher HTML...");
 			string html = ResourceBuilder.BuildHtml(Assembly.GetExecutingAssembly());
+			LauncherLog.Info($"Launcher HTML built: {html.Length} chars");
 			string iconPath = Path.Combine(AppContext.BaseDirectory, "assets", "cypressicons", "ico", "Burbank-CypressIcon.ico");
+			LauncherLog.Info($"Icon path exists={File.Exists(iconPath)}: {iconPath}");
 
 			IDisposable? trayCleanup = null;
 #if WINDOWS
 			trayCleanup = SetupWindowsTray(handler, iconPath);
+			LauncherLog.Info("Windows tray initialized");
 #endif
 
 			// Photino's default WebView2 data path goes through the user profile and
@@ -89,7 +99,9 @@ internal static class Program
 			// WEBVIEW2_USER_DATA_FOLDER variable: the embedded EA login creates its
 			// own WebView2 environment on another STA thread and would inherit it.
 			string webView2DataDir = GetWebView2DataDirectory();
+			LauncherLog.Info("Using WebView2 data directory: " + webView2DataDir);
 
+			LauncherLog.Info("Creating PhotinoWindow...");
 			var window = new PhotinoWindow()
 				.SetTitle("Cypress Launcher")
 				.SetSize(1280, 800)
@@ -105,13 +117,16 @@ internal static class Program
 
 			if (File.Exists(iconPath))
 				window.SetIconFile(iconPath);
+			LauncherLog.Info("PhotinoWindow configured");
 
 			window.RegisterWebMessageReceivedHandler(handler.HandleMessage);
+			LauncherLog.Info("Registered web message handler");
 
 			window.RegisterWindowCreatedHandler((_, _) =>
 			{
 				float scale = window.ScreenDpi / 96f;
 				Console.Error.WriteLine($"[debug] ScreenDpi={window.ScreenDpi} scale={scale} size={window.Size}");
+				LauncherLog.Info($"Window created: ScreenDpi={window.ScreenDpi}, scale={scale}, size={window.Size}, handle={window.WindowHandle}");
 				ApplyPhysicalSize(window, 1280, 800);
 				window.Center();
 			});
@@ -128,19 +143,55 @@ internal static class Program
 			// avoids ERR_FILE_NOT_FOUND from read-only install directories,
 			// antivirus quarantine, and multiple instances deleting a shared file.
 			string tempHtml = PrepareLauncherHtml(html);
-			window.Load(tempHtml);
+			LauncherLog.Info($"Prepared launcher HTML: {tempHtml}");
+			LauncherLog.Info($"Launcher HTML state: exists={File.Exists(tempHtml)}, bytes={(File.Exists(tempHtml) ? new FileInfo(tempHtml).Length : -1)}, asciiPath={IsAsciiPath(tempHtml)}");
+			try
+			{
+				window.Load(tempHtml);
+				LauncherLog.Info("window.Load returned");
+			}
+			catch (Exception ex)
+			{
+				LauncherLog.Exception("window.Load failed", ex);
+				throw;
+			}
+			StartHtmlLivenessChecks(tempHtml);
 			window.WaitForClose();
+			LauncherLog.Info("WaitForClose returned");
 
 			handler.KillAllInstances();
 			trayCleanup?.Dispose();
+			LauncherLog.Info("Main completed normally");
 		}
 		catch (Exception ex)
 		{
+			LauncherLog.Exception("Fatal error in Main", ex);
 			Console.Error.WriteLine("Fatal error: " + ex);
 #if WINDOWS
-			WindowsMessageBox("Fatal error:\n" + ex.ToString(), "Cypress Launcher Error");
+			WindowsMessageBox("Fatal error:\n" + ex.ToString() + "\n\nDiagnostic log:\n" + LauncherLog.LogPath, "Cypress Launcher Error");
 #endif
 		}
+	}
+
+	private static void StartHtmlLivenessChecks(string tempHtml)
+	{
+		_ = System.Threading.Tasks.Task.Run(async () =>
+		{
+			try
+			{
+				for (int i = 0; i < 3; i++)
+				{
+					await System.Threading.Tasks.Task.Delay(2000);
+					bool exists = File.Exists(tempHtml);
+					long bytes = exists ? new FileInfo(tempHtml).Length : -1;
+					LauncherLog.Info($"HTML liveness check #{i + 1}: exists={exists}, bytes={bytes}");
+				}
+			}
+			catch (Exception ex)
+			{
+				LauncherLog.Exception("HTML liveness check failed", ex);
+			}
+		});
 	}
 
 	private static string GetLauncherCacheVersion()
@@ -202,6 +253,7 @@ internal static class Program
 		string version = GetLauncherCacheVersion();
 		string userTag = GetAsciiUserTag();
 		var baseDirectories = new System.Collections.Generic.List<string>();
+		LauncherLog.Info($"Resolving WebView2 data directory (version={version}, userTag={userTag})");
 
 		string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 		if (!string.IsNullOrWhiteSpace(localAppData))
@@ -223,7 +275,11 @@ internal static class Program
 
 		foreach (string baseDirectory in baseDirectories)
 		{
-			if (!IsAsciiPath(baseDirectory)) continue;
+			if (!IsAsciiPath(baseDirectory))
+			{
+				LauncherLog.Warn("Skipping non-ASCII WebView2 data directory base: " + baseDirectory);
+				continue;
+			}
 			string dir = Path.Combine(baseDirectory, "CypressLauncher", "WebView2", userTag, version);
 			try
 			{
@@ -231,14 +287,19 @@ internal static class Program
 				string probe = Path.Combine(dir, ".write_test_" + Guid.NewGuid().ToString("N"));
 				File.WriteAllText(probe, "");
 				File.Delete(probe);
+				LauncherLog.Info("WebView2 data directory selected: " + dir);
 				return dir;
 			}
-			catch { }
+			catch (Exception ex)
+			{
+				LauncherLog.Warn($"WebView2 data directory candidate failed: {dir} -> {ex.GetType().Name}: {ex.Message}");
+			}
 		}
 
 		// Last resort: keep the WebView2 data folder versioned under the user temp dir.
 		string fallback = Path.Combine(Path.GetTempPath(), "CypressLauncher", "WebView2", userTag, version);
 		Directory.CreateDirectory(fallback);
+		LauncherLog.Warn("Using fallback WebView2 data directory: " + fallback);
 		return fallback;
 	}
 
@@ -287,7 +348,10 @@ internal static class Program
 				try
 				{
 					if (File.Exists(path) && File.ReadAllBytes(path).AsSpan().SequenceEqual(content))
+					{
+						LauncherLog.Info($"Launcher HTML cache hit (asciiPath={IsAsciiPath(path)}): {path}");
 						return path;
+					}
 				}
 				catch { }
 
@@ -296,6 +360,7 @@ internal static class Program
 				{
 					File.WriteAllBytes(staging, content);
 					File.Move(staging, path, true);
+					LauncherLog.Info($"Launcher HTML cache written (asciiPath={IsAsciiPath(path)}): {path}");
 					return path;
 				}
 				finally
@@ -306,6 +371,7 @@ internal static class Program
 			catch (Exception ex)
 			{
 				lastError = ex;
+				LauncherLog.Warn($"Launcher HTML cache directory failed: {dir} -> {ex.GetType().Name}: {ex.Message}");
 			}
 		}
 		throw new IOException("Could not prepare an ASCII-safe launcher HTML cache file.", lastError);
@@ -363,6 +429,7 @@ internal static class Program
 		window.WindowClosing += (_, _) =>
 		{
 			bool altHeld = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
+			LauncherLog.Info("WindowClosing: altHeld=" + altHeld);
 			if (altHeld)
 			{
 				// fire deregisters in background, give them up to 1.5s, then hard exit

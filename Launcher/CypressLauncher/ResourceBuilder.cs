@@ -77,6 +77,42 @@ internal static class ResourceBuilder
 		html = html.Replace("<link rel=\"stylesheet\" href=\"styles.css\">", "<style>" + css + "</style>");
 		html = html.Replace("<script src=\"app.js\"></script>", "<script>" + js + "</script>");
 
+		// Temporary diagnostics: report page-load and JS errors to the launcher log
+		// through the existing Photino web-message bridge. It is injected before
+		// app.js so early failures are captured too.
+		const string diagScript = """
+			<script>
+			(function () {
+				function report(level, kind, message) {
+					try {
+						if (window.external && window.external.sendMessage) {
+							window.external.sendMessage(JSON.stringify({ type: 'clientLog', level: level, kind: kind, message: String(message || '').slice(0, 4000) }));
+						}
+					} catch (_) { }
+				}
+				window.addEventListener('error', function (e) {
+					report('error', 'jsError', (e.message || 'error') + ' @ ' + (e.filename || '') + ':' + (e.lineno || 0) + ':' + (e.colno || 0));
+				});
+				window.addEventListener('unhandledrejection', function (e) {
+					var r = e.reason;
+					report('error', 'unhandledRejection', r && (r.stack || r.message || r) || 'unknown');
+				});
+				try {
+					var origConsoleError = console.error;
+					console.error = function () {
+						try { report('error', 'console', Array.prototype.slice.call(arguments).join(' ')); } catch (_) { }
+						return origConsoleError.apply(console, arguments);
+					};
+				} catch (_) { }
+				document.addEventListener('DOMContentLoaded', function () {
+					report('info', 'domContentLoaded', location.href + ' external=' + (window.external ? typeof window.external.sendMessage : 'missing'));
+				});
+				window.addEventListener('load', function () { report('info', 'windowLoaded', location.href || ''); });
+			})();
+			</script>
+			""";
+		html = html.Replace("</head>", diagScript + "\n</head>");
+
 		return html;
 	}
 

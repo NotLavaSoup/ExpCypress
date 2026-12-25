@@ -366,6 +366,10 @@ function onInstanceOutput(pid, line) {
             if (selectedInstancePid === pid) {
                 updateDetailStatus();
             }
+            // Status is a continuous heartbeat (once per second), not a log entry.
+            // Keep it only in inst.status; never retain it in inst.logs/DOM, which
+            // previously made long server sessions grow the WebView memory heavily.
+            return;
         }
     } else {
         // plain text line

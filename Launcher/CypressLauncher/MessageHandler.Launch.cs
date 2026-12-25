@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
@@ -613,6 +614,25 @@ public partial class MessageHandler
 		}
 		catch { }
 
+		InstanceLogSession? instanceLog = null;
+		try
+		{
+			instanceLog = LauncherLog.CreateInstanceLog(isServer, game, process.Id, DateTime.Now);
+			if (instanceLog != null)
+			{
+				LauncherLog.Info($"{(isServer ? "Server" : "Client")} log: {instanceLog.FilePath}");
+				instanceLog.Write("INFO", "logs", $"Executable: {startInfo.FileName}");
+				instanceLog.Write("INFO", "logs", $"WorkingDirectory: {workingDir}");
+				instanceLog.Write("INFO", "logs", $"Arguments: {RedactSecretArguments(args)}");
+				if (!string.IsNullOrEmpty(level))
+					instanceLog.Write("INFO", "logs", $"Level: {level}");
+			}
+		}
+		catch (Exception ex)
+		{
+			try { LauncherLog.Exception("Failed to initialise instance log", ex); } catch { }
+		}
+
 		var instance = new GameInstance(
 			process, game, isServer, clientGamePort, serverGamePort,
 			onOutput: (pid, line) =>
@@ -650,6 +670,12 @@ public partial class MessageHandler
 			{
 				int exitCode = 0;
 				try { exitCode = process.ExitCode; } catch { }
+				try
+				{
+					instanceLog?.Write(exitCode == 0 ? "INFO" : "ERR", "logs",
+						$"Process exited with code 0x{exitCode:X}");
+				}
+				catch { }
 
 				lock (m_instanceLock)
 				{
@@ -706,21 +732,13 @@ public partial class MessageHandler
 					SendStatus($"Game exited with code {exitCode:X}", "info");
 				}
 				catch { }
-			}
+			},
+			fileLog: instanceLog
 		);
 
 		lock (m_instanceLock)
 		{
 			m_instances[instance.Pid] = instance;
-		}
-
-		if (isServer)
-		{
-			string logDir = Path.Combine(
-				Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-				"Cypress", "Logs");
-			string logName = $"{game}_{instance.Pid}_{DateTime.Now:yyyyMMdd_HHmmss}.log";
-			instance.EnableFileLog(Path.Combine(logDir, logName));
 		}
 
 		var instanceMsg = new JObject
@@ -849,6 +867,25 @@ public partial class MessageHandler
 	{
 		if (string.IsNullOrEmpty(launchArgs)) return false;
 		return launchArgs.IndexOf(flag, StringComparison.OrdinalIgnoreCase) >= 0;
+	}
+
+	/// <summary>
+	/// Keep launch arguments useful for diagnostics without writing passwords/tokens
+	/// from server or client launch flags into the persistent logs.
+	/// </summary>
+	private static string RedactSecretArguments(string launchArgs)
+	{
+		if (string.IsNullOrEmpty(launchArgs)) return "";
+		try
+		{
+			return Regex.Replace(launchArgs,
+				@"(?i)(-[A-Za-z0-9_.-]*(?:password|passwd|token|secret|api[_-]?key)[A-Za-z0-9_.-]*)(\s+|=)(""[^""]*""|\S+)",
+				"$1$2***");
+		}
+		catch
+		{
+			return "(arguments could not be formatted)";
+		}
 	}
 
 #if WINDOWS

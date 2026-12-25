@@ -183,21 +183,37 @@ public partial class MessageHandler
 
 	private void Send(JObject data)
 	{
-		m_window?.SendWebMessage(data.ToString(Newtonsoft.Json.Formatting.None));
+		try
+		{
+			m_window?.SendWebMessage(data.ToString(Newtonsoft.Json.Formatting.None));
+		}
+		catch (Exception ex)
+		{
+			LauncherLog.Exception("SendWebMessage failed (type=" + (string?)data["type"] + ")", ex);
+		}
 	}
 
 	private void SendStatus(string text, string level = "info")
 	{
+		string logLevel = level switch
+		{
+			"error" => "ERR",
+			"warning" or "warn" => "WARN",
+			_ => "INFO"
+		};
+		LauncherLog.Write(logLevel, $"[status:{level}] {text}");
 		Send(new JObject { ["type"] = "status", ["text"] = text, ["level"] = level });
 	}
 
 	public void HandleMessage(object? sender, string message)
 	{
 		m_window = sender as PhotinoWindow;
+		string? type = null;
 		try
 		{
 			JObject msg = JObject.Parse(message);
-			string? type = (string?)msg["type"];
+			type = (string?)msg["type"];
+			LauncherLog.Info($"Message received: {type ?? "(null)"} ({message.Length} chars)");
 			switch (type)
 			{
 				case "checkTos":
@@ -408,10 +424,20 @@ public partial class MessageHandler
 				case "getTranslationsList":
 					OnGetTranslationsList();
 					break;
+				case "clientLog":
+					{
+						string level = ((string?)msg["level"] ?? "info").ToLowerInvariant();
+						string kind = (string?)msg["kind"] ?? "client";
+						string text = (string?)msg["message"] ?? "";
+						string logLevel = level == "error" ? "ERR" : (level == "warn" || level == "warning" ? "WARN" : "INFO");
+						LauncherLog.Write(logLevel, $"[frontend/{kind}] {text}");
+					}
+					break;
 			}
 		}
 		catch (Exception ex)
 		{
+			LauncherLog.Exception("HandleMessage failed (type=" + (type ?? "(unknown)") + ")", ex);
 			SendStatus("Error: " + ex.Message, "error");
 		}
 	}
