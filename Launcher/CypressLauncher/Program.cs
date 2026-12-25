@@ -249,28 +249,66 @@ internal static class Program
 		// Namespace the cache by the launcher's informational version (version + build
 		// commit) so different launcher builds never share the same HTML file.
 		string version = GetLauncherCacheVersion();
-		string dir = Path.Combine(Path.GetTempPath(), "CypressLauncher", version);
-		Directory.CreateDirectory(dir);
-		string path = Path.Combine(dir, "cypress_launcher_" + hash + ".html");
+		string userTag = GetAsciiUserTag();
+		var directories = new System.Collections.Generic.List<string>();
 
-		try
-		{
-			if (File.Exists(path) && File.ReadAllBytes(path).AsSpan().SequenceEqual(content))
-				return path;
-		}
-		catch { }
+		// WebView2/Photino may fail to load a file from a non-ASCII path (common
+		// with Chinese Windows user names). Prefer ASCII-safe cache locations,
+		// and only use the temp directory if its full path is ASCII.
+		string tempDir = Path.Combine(Path.GetTempPath(), "CypressLauncher", version);
+		if (IsAsciiPath(tempDir)) directories.Add(tempDir);
 
-		string staging = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-		try
+		string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+		if (!string.IsNullOrWhiteSpace(localAppData) && IsAsciiPath(localAppData))
+			directories.Add(Path.Combine(localAppData, "CypressLauncher", "Html", userTag, version));
+
+		string commonAppData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+		if (!string.IsNullOrWhiteSpace(commonAppData))
+			directories.Add(Path.Combine(commonAppData, "CypressLauncher", "Html", userTag, version));
+
+		string publicDir = Environment.GetEnvironmentVariable("PUBLIC") ?? "";
+		if (!string.IsNullOrWhiteSpace(publicDir))
+			directories.Add(Path.Combine(publicDir, "CypressLauncher", "Html", userTag, version));
+
+		if (IsAsciiPath(AppContext.BaseDirectory))
+			directories.Add(Path.Combine(AppContext.BaseDirectory, "LauncherHtmlCache", version));
+
+		// Last resort: keep the legacy temp path even when it is non-ASCII.
+		directories.Add(tempDir);
+
+		Exception? lastError = null;
+		foreach (string dir in directories)
 		{
-			File.WriteAllBytes(staging, content);
-			File.Move(staging, path, true);
+			try
+			{
+				Directory.CreateDirectory(dir);
+				string path = Path.Combine(dir, "cypress_launcher_" + hash + ".html");
+
+				try
+				{
+					if (File.Exists(path) && File.ReadAllBytes(path).AsSpan().SequenceEqual(content))
+						return path;
+				}
+				catch { }
+
+				string staging = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+				try
+				{
+					File.WriteAllBytes(staging, content);
+					File.Move(staging, path, true);
+					return path;
+				}
+				finally
+				{
+					try { if (File.Exists(staging)) File.Delete(staging); } catch { }
+				}
+			}
+			catch (Exception ex)
+			{
+				lastError = ex;
+			}
 		}
-		finally
-		{
-			try { if (File.Exists(staging)) File.Delete(staging); } catch { }
-		}
-		return path;
+		throw new IOException("Could not prepare an ASCII-safe launcher HTML cache file.", lastError);
 	}
 
 #if WINDOWS
