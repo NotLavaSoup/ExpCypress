@@ -8,6 +8,41 @@
 #include <fb/SecureReason.h>
 #include <Cypress/Presence/PresenceManager.h>
 
+namespace
+{
+	// Disconnect reasons written by the server are UTF-8. MessageBoxA interprets
+	// its text in the system ANSI code page, so CJK reasons became mojibake.
+	// Decode explicitly and use the wide API instead.
+	std::wstring DecodeMessageText(const std::string& text)
+	{
+		if (text.empty()) return {};
+
+		UINT codePage = CP_UTF8;
+		DWORD flags = MB_ERR_INVALID_CHARS;
+		int wideLength = MultiByteToWideChar(codePage, flags, text.data(), (int)text.size(), nullptr, 0);
+		if (wideLength <= 0)
+		{
+			// Old servers/consoles may still supply ANSI/legacy bytes; display
+			// those rather than dropping the reason.
+			codePage = CP_ACP;
+			flags = 0;
+			wideLength = MultiByteToWideChar(codePage, flags, text.data(), (int)text.size(), nullptr, 0);
+		}
+		if (wideLength <= 0) return {};
+
+		std::wstring wide(static_cast<size_t>(wideLength), L'\0');
+		if (MultiByteToWideChar(codePage, flags, text.data(), (int)text.size(), wide.data(), wideLength) <= 0)
+			return {};
+		return wide;
+	}
+
+	int ShowDisconnectMessageBox(HWND owner, const std::string& bodyMsg, const wchar_t* caption, UINT flags)
+	{
+		std::wstring wideBody = DecodeMessageText(bodyMsg);
+		return MessageBoxW(owner, wideBody.c_str(), caption, flags);
+	}
+}
+
 #ifdef CYPRESS_BFN
 DEFINE_HOOK(
 	fb_Client_enterState,
@@ -247,12 +282,12 @@ DEFINE_HOOK(
 
 	if (reason == fb::SecureReason_TimedOut || reason == fb::SecureReason_NoReply || reason == fb::SecureReason_ConnectFailed)
 	{
-		if (MessageBoxA(GetActiveWindow(), bodyMsg.c_str(), "Disconnected", MB_ICONINFORMATION | MB_RETRYCANCEL) == IDRETRY)
+		if (ShowDisconnectMessageBox(GetActiveWindow(), bodyMsg, L"Disconnected", MB_ICONINFORMATION | MB_RETRYCANCEL) == IDRETRY)
 			return Orig_fb_OnlineManager_onGotDisconnected(thisPtr, reason, reasonText);
 	}
 	else
 	{
-		MessageBoxA(GetActiveWindow(), bodyMsg.c_str(), "Disconnected", MB_ICONINFORMATION | MB_OK);
+		ShowDisconnectMessageBox(GetActiveWindow(), bodyMsg, L"Disconnected", MB_ICONINFORMATION | MB_OK);
 	}
 
 	exit(0xCC1);
@@ -278,12 +313,12 @@ DEFINE_HOOK(
 
 	if (reason == fb::SecureReason_TimedOut || reason == fb::SecureReason_NoReply || reason == fb::SecureReason_ConnectFailed)
 	{
-		if (MessageBoxA(GetActiveWindow(), bodyMsg.c_str(), "Disconnected", MB_ICONINFORMATION | MB_RETRYCANCEL) == IDRETRY)
+		if (ShowDisconnectMessageBox(GetActiveWindow(), bodyMsg, L"Disconnected", MB_ICONINFORMATION | MB_RETRYCANCEL) == IDRETRY)
 			return Orig_fb_OnlineManager_onGotDisconnected(thisPtr, reason, reasonText);
 	}
 	else
 	{
-		MessageBoxA(GetActiveWindow(), bodyMsg.c_str(), "Disconnected", MB_ICONINFORMATION | MB_OK);
+		ShowDisconnectMessageBox(GetActiveWindow(), bodyMsg, L"Disconnected", MB_ICONINFORMATION | MB_OK);
 	}
 
 	exit(0xCC1);
@@ -340,7 +375,6 @@ DEFINE_HOOK(
 
 	EngineConnection_GW1* thisConnection = reinterpret_cast<EngineConnection_GW1*>(thisPtr);
 
-	char buf[1024];
 	const char* secureReasonStr;
 	switch (thisConnection->m_reason)
 	{
@@ -388,16 +422,11 @@ DEFINE_HOOK(
 	default: secureReasonStr = "Unknown Reason"; break;
 	}
 
-	if (thisConnection->m_reasonText.empty())
-	{
-		sprintf_s(buf, "Disconnect: %s", secureReasonStr);
-	}
-	else
-	{
-		sprintf_s(buf, "Disconnect: %s (%s)", thisConnection->m_reasonText.c_str(), secureReasonStr);
-	}
+	std::string bodyMsg = thisConnection->m_reasonText.empty()
+		? std::format("Disconnect: {}", secureReasonStr)
+		: std::format("Disconnect: {} ({})", thisConnection->m_reasonText.c_str(), secureReasonStr);
 	Orig_fb_ClientConnection_onDisconnected(thisPtr);
-	if (MessageBoxA(NULL, buf, "Disconnected from Server", MB_ICONINFORMATION | MB_OK))
+	if (ShowDisconnectMessageBox(NULL, bodyMsg, L"Disconnected from Server", MB_ICONINFORMATION | MB_OK))
 	{
 		exit(0);
 	}

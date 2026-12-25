@@ -120,6 +120,16 @@ static void ParseFirstArg(const std::string& input, std::string& first, std::str
 	}
 }
 
+// Console input can arrive as UTF-8 (current launcher/stdin + side-channel) or
+// as the Windows ANSI/OEM code page (legacy launchers / in-game console). The
+// engine stores and transmits strings as UTF-8, so normalize before parsing or
+// passing kick/ban reasons to disconnect().
+static void ParseUtf8FirstArg(const char* input, std::string& first, std::string& remainder)
+{
+	std::string args = Cypress::Utf8::NormalizeFromLegacy(input ? input : "");
+	ParseFirstArg(args, first, remainder);
+}
+
 #if(HAS_DEDICATED_SERVER)
 namespace Cypress
 {
@@ -560,6 +570,7 @@ namespace Cypress
 
 	void Server::ServerKickPlayer(ArgList args)
 	{
+		for (std::string& arg : args) arg = Cypress::Utf8::NormalizeFromLegacy(arg);
 		ServerGameContext* gameContext = ServerGameContext::GetInstance();
 		if (!gameContext) return;
 		if (!gameContext->m_serverPlayerManager) return;
@@ -592,6 +603,7 @@ namespace Cypress
 
 	void Server::ServerKickPlayerById(ArgList args)
 	{
+		for (std::string& arg : args) arg = Cypress::Utf8::NormalizeFromLegacy(arg);
 		ServerGameContext* gameContext = ServerGameContext::GetInstance();
 		if (!gameContext) return;
 		if (!gameContext->m_serverPlayerManager) return;
@@ -624,6 +636,7 @@ namespace Cypress
 
 	void Server::ServerBanPlayer(ArgList args)
 	{
+		for (std::string& arg : args) arg = Cypress::Utf8::NormalizeFromLegacy(arg);
 		ServerGameContext* gameContext = ServerGameContext::GetInstance();
 		if (!gameContext) return;
 		if (!gameContext->m_serverPlayerManager) return;
@@ -660,6 +673,7 @@ namespace Cypress
 
 	void Server::ServerBanPlayerById(ArgList args)
 	{
+		for (std::string& arg : args) arg = Cypress::Utf8::NormalizeFromLegacy(arg);
 		ServerGameContext* gameContext = ServerGameContext::GetInstance();
 		if (!gameContext) return;
 		if (!gameContext->m_serverPlayerManager) return;
@@ -696,6 +710,7 @@ namespace Cypress
 
 	void Server::ServerUnbanPlayer(ArgList args)
 	{
+		for (std::string& arg : args) arg = Cypress::Utf8::NormalizeFromLegacy(arg);
 		ServerGameContext* gameContext = ServerGameContext::GetInstance();
 		if (!gameContext) return;
 
@@ -716,6 +731,7 @@ namespace Cypress
 
 	void Server::ServerAddBan(ArgList args)
 	{
+		for (std::string& arg : args) arg = Cypress::Utf8::NormalizeFromLegacy(arg);
 		if (args.empty()) return;
 		const char* playerName = args[0].c_str();
 		std::string reason;
@@ -843,7 +859,7 @@ namespace Cypress
 	void Server::ServerKickPlayer(fb::ConsoleContext& cc)
 	{
 		std::string playerName, reason;
-		ParseFirstArg(cc.m_args ? cc.m_args : "", playerName, reason);
+		ParseUtf8FirstArg(cc.m_args, playerName, reason);
 
 		ServerGameContext* gameContext = ServerGameContext::GetInstance();
 		if (!gameContext) return;
@@ -876,7 +892,7 @@ namespace Cypress
 		int playerIndex;
 
 		stream >> playerIndex;
-		std::string reason = stream.remainder();
+		std::string reason = Cypress::Utf8::NormalizeFromLegacy(stream.remainder());
 
 		ServerGameContext* gameContext = ServerGameContext::GetInstance();
 		if (!gameContext) return;
@@ -906,7 +922,7 @@ namespace Cypress
 	void Server::ServerBanPlayer(fb::ConsoleContext& cc)
 	{
 		std::string playerName, reason;
-		ParseFirstArg(cc.m_args ? cc.m_args : "", playerName, reason);
+		ParseUtf8FirstArg(cc.m_args, playerName, reason);
 
 		ServerGameContext* gameContext = ServerGameContext::GetInstance();
 		if (!gameContext) return;
@@ -949,7 +965,7 @@ namespace Cypress
 		int playerIndex;
 
 		stream >> playerIndex;
-		std::string reason = stream.remainder();
+		std::string reason = Cypress::Utf8::NormalizeFromLegacy(stream.remainder());
 
 		ServerGameContext* gameContext = ServerGameContext::GetInstance();
 		if (!gameContext) return;
@@ -988,7 +1004,7 @@ namespace Cypress
 	void Server::ServerUnbanPlayer(fb::ConsoleContext& cc)
 	{
 		std::string playerName, rest;
-		ParseFirstArg(cc.m_args ? cc.m_args : "", playerName, rest);
+		ParseUtf8FirstArg(cc.m_args, playerName, rest);
 
 		ServerGameContext* gameContext = ServerGameContext::GetInstance();
 		if (!gameContext) return;
@@ -1011,7 +1027,7 @@ namespace Cypress
 	void Server::ServerAddBan(fb::ConsoleContext& cc)
 	{
 		std::string playerName, reason;
-		ParseFirstArg(cc.m_args ? cc.m_args : "", playerName, reason);
+		ParseUtf8FirstArg(cc.m_args, playerName, reason);
 		if (playerName.empty()) return;
 		if (reason.empty()) reason = "Banned by admin";
 
