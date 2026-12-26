@@ -45,7 +45,7 @@ function getChangedSettingsList() {
     if (entityCapacityEl) {
         const entityCapacityDefault = entityCapacityEl.getAttribute('data-default');
         if (entityCapacityEl.value && entityCapacityEl.value !== entityCapacityDefault) {
-            changes.push({ name: '实体上限数', value: entityCapacityEl.value });
+            changes.push({ name: 'Entity Limit', value: entityCapacityEl.value });
         }
     }
     const killOut = document.getElementById('bfnKillOutput');
