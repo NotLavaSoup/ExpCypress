@@ -31,6 +31,39 @@ function togglePlaylist() {
 
 var _launchPending = false;
 
+function getServerEntityLimit(serverIPVal) {
+    function pick(obj) {
+        if (!obj || obj.entityLimit === undefined || obj.entityLimit === null) return 0;
+        var value = Math.floor(+obj.entityLimit);
+        return isFinite(value) && value > 0 ? value : 0;
+    }
+    var candidates = [];
+    if (serverIPVal) {
+        candidates.push(String(serverIPVal));
+        candidates.push(String(serverIPVal) + ':14638');
+    }
+    if (typeof selectedBrowserKey !== 'undefined' && selectedBrowserKey) candidates.push(String(selectedBrowserKey));
+    if (typeof serverStatusCache !== 'undefined' && serverStatusCache) {
+        for (var i = 0; i < candidates.length; i++) {
+            var fromCandidate = pick(serverStatusCache[candidates[i]]);
+            if (fromCandidate) return fromCandidate;
+        }
+        for (var k in serverStatusCache) {
+            var st = serverStatusCache[k];
+            if (!st) continue;
+            if (candidates.indexOf(k) >= 0 || (st.address && candidates.indexOf(String(st.address)) >= 0)) {
+                var fromEntry = pick(st);
+                if (fromEntry) return fromEntry;
+            }
+        }
+    }
+    if (typeof selectedBrowserKey !== 'undefined' && selectedBrowserKey && typeof findBrowserServer === 'function') {
+        var fromBrowser = pick(findBrowserServer(selectedBrowserKey));
+        if (fromBrowser) return fromBrowser;
+    }
+    return 0;
+}
+
 function joinServer() {
     if (_launchPending) return;
     _launchPending = true;
@@ -54,6 +87,7 @@ function joinServer() {
     // entry / cached server info (their port is the side-channel port).
     var sideTunnelField = document.getElementById('sidetunnelPort');
     var sideTunnelPort = sideTunnelField ? sideTunnelField.value.trim() : '';
+    var joinEntityLimit = getServerEntityLimit(serverIPVal);
     if (!sideTunnelPort) {
         if (joinMode === 'Relay') {
             sideTunnelPort = '14638';
@@ -82,6 +116,7 @@ function joinServer() {
         serverPassword: document.getElementById('serverPassword').value,
         fov: document.getElementById('fov').value,
         additionalArgs: document.getElementById('additionalArgs').value,
+        entityCapacity: joinEntityLimit || 64,
         useMods: document.getElementById('useModsCheckbox').checked,
         modPack: document.getElementById('modPackSelect').value,
         game: getGame()

@@ -756,6 +756,15 @@ namespace Cypress
 					response["gamePort"] = atoi(gamePortBuf);
 				else
 					response["gamePort"] = 25200;
+				// Advertise the configured GW2 Entity Limit so launchers joining
+				// this server can automatically match Game.MaxPlayerCount.
+				char entityLimitBuf[32] = {};
+				if (GetEnvironmentVariableA("CYPRESS_ENTITY_CAPACITY", entityLimitBuf, sizeof(entityLimitBuf)) > 0)
+				{
+					int entityLimit = atoi(entityLimitBuf);
+					if (entityLimit > 0)
+						response["entityLimit"] = entityLimit;
+				}
 				if (!info.motd.empty()) response["motd"] = info.motd;
 				if (!info.icon.empty()) response["icon"] = info.icon;
 				response["modded"] = info.modded;

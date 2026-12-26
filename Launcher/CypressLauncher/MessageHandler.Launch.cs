@@ -154,6 +154,17 @@ public partial class MessageHandler
 		if (!string.IsNullOrWhiteSpace(additionalArgs))
 			launchArgs += " " + additionalArgs;
 
+		// The server's effective entity/player-slot count participates in the
+		// join handshake (and player-id bit width). Mirror the host's Entity
+		// Limit automatically so the client does not need a manual flag. An
+		// explicit -Game.MaxPlayerCount in AdditionalLaunchArgs takes priority.
+		if (m_selectedGame == PVZGame.GW2 && !HasGameMaxPlayerCountArg(launchArgs))
+		{
+			int joinEntityCapacity = ResolveEntityCapacity(msg);
+			if (joinEntityCapacity != 64)
+				launchArgs = (launchArgs + " -Game.MaxPlayerCount " + joinEntityCapacity).Trim();
+		}
+
 		Environment.SetEnvironmentVariable("GW_LAUNCH_ARGS", launchArgs);
 		if (m_identityJwt == null) LoadIdentityFromDisk();
 		m_identityKey ??= LoadOrCreateIdentityKey();
@@ -185,6 +196,7 @@ public partial class MessageHandler
 		string startPoint = ((string?)msg["startPoint"]) ?? "";
 		string dedicatedPassword = ((string?)msg["dedicatedPassword"]) ?? "";
 		string playerCount = ((string?)msg["playerCount"]) ?? "";
+		int serverEntityCapacity = ResolveEntityCapacity(msg);
 		bool usePlaylist = (bool)(msg["usePlaylist"] ?? false);
 		string playlist = ((string?)msg["playlist"]) ?? "";
 		bool allowAIBackfill = (bool)(msg["allowAIBackfill"] ?? false);
@@ -303,6 +315,13 @@ public partial class MessageHandler
 				launchArgs += " " + serverAdditionalArgs;
 			if (!string.IsNullOrWhiteSpace(playerCount))
 				launchArgs += " -Network.MaxClientCount " + playerCount + " -NetObjectSystem.MaxServerConnectionCount " + playerCount + " -Online.DirtySockMaxConnectionCount " + playerCount;
+		}
+
+		if (m_selectedGame == PVZGame.GW2
+			&& serverEntityCapacity != 64
+			&& !HasGameMaxPlayerCountArg(launchArgs))
+		{
+			launchArgs = (launchArgs + " -Game.MaxPlayerCount " + serverEntityCapacity).Trim();
 		}
 
 		Environment.SetEnvironmentVariable("GW_LAUNCH_ARGS", launchArgs);
@@ -501,9 +520,7 @@ public partial class MessageHandler
 		int configuredEntityCapacity = -1;
 		if (isServer && m_selectedGame == PVZGame.GW2)
 		{
-			int entityCapacity = 64;
-			if (TryParseEntityCapacity(msg?["entityCapacity"]?.ToString(), out int requestedCapacity))
-				entityCapacity = requestedCapacity;
+			int entityCapacity = ResolveEntityCapacity(msg);
 			startInfo.Environment["CYPRESS_ENTITY_CAPACITY"] = entityCapacity.ToString();
 			configuredEntityCapacity = entityCapacity;
 		}
@@ -896,6 +913,24 @@ public partial class MessageHandler
 			LauncherLog.Exception("[auto-restart] Failed to restart server", ex);
 			SendStatus("Auto-restart failed: " + ex.Message, "error");
 		}
+	}
+
+	private static int ResolveEntityCapacity(JObject? msg)
+	{
+		return TryParseEntityCapacity(msg?["entityCapacity"]?.ToString(), out int capacity) ? capacity : 64;
+	}
+
+	/// <summary>
+	/// Game.MaxPlayerCount sets the effective entity/player-slot count and the
+	/// player-id width used by the network protocol. Detect an explicit value
+	/// from additional launch arguments so it can take priority over auto-sync.
+	/// </summary>
+	private static bool HasGameMaxPlayerCountArg(string launchArgs)
+	{
+		if (string.IsNullOrEmpty(launchArgs)) return false;
+		return Regex.IsMatch(
+			launchArgs,
+			@"(?i)(?<!\S)-Game\.MaxPlayerCount(?:\s*=\s*|\s+)(?:""[^""]*""|\S+)");
 	}
 
 	private static bool TryParseEntityCapacity(string? value, out int capacity)
