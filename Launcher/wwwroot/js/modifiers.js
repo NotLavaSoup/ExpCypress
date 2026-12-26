@@ -65,7 +65,14 @@ function populateModifierToggles() {
                 mod.options.forEach(o => { modsHtml += '<option value="' + o.v + '">' + o.n + '</option>'; });
                 modsHtml += '</select>';
             } else if (mod.type === 'number') {
-                modsHtml += '<input type="number" class="text-input text-input-sm mod-toggle" data-key="' + mod.key + '" placeholder="' + (mod.placeholder||'default') + '">';
+                var numberClass = 'text-input text-input-sm' + (mod.hostOnly ? '' : ' mod-toggle');
+                var numberAttrs = ' data-key="' + mod.key + '" placeholder="' + (mod.placeholder||'default') + '"';
+                if (mod.id) numberAttrs += ' id="' + mod.id + '"';
+                if (mod.defaultValue !== undefined) numberAttrs += ' value="' + mod.defaultValue + '" data-default="' + mod.defaultValue + '"';
+                if (mod.min !== undefined) numberAttrs += ' min="' + mod.min + '"';
+                if (mod.max !== undefined) numberAttrs += ' max="' + mod.max + '"';
+                if (mod.hostOnly) numberAttrs += ' data-launcher-only="1"';
+                modsHtml += '<input type="number" class="' + numberClass + '"' + numberAttrs + '>';
             }
             modsHtml += '</div></div>';
         });
@@ -580,6 +587,7 @@ function populateInstanceModifiers(containerId, game) {
         let header = '<div class="mod-category-header"><div><strong>' + cat.name + '</strong><span class="mod-category-desc">' + (cat.desc || '') + '</span></div></div>';
         let modsHtml = '<div class="mod-category-body">';
         cat.mods.forEach(mod => {
+            if (mod.hostOnly) return;
             modsHtml += '<div class="mod-card mod-card-' + mod.type + (mod.type === 'bool' ? ' mod-card-bool' : '') + '">';
             modsHtml += '<div class="mod-card-info">';
             if (mod.type !== 'bool') {

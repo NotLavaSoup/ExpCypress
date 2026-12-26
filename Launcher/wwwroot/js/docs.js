@@ -186,6 +186,7 @@ function docModifiers() {
     html += '<div id="mod-gw1" class="doc-filter-section"><table class="ref-table"><tr><th>' + t('docs.table_setting') + '</th><th>' + t('docs.table_name') + '</th><th>' + t('docs.table_description') + '</th><th>' + t('docs.table_type') + '</th></tr>';
     GAME_DATA.GW1.modifierCategories.forEach(cat => {
         if (cat.mods) cat.mods.forEach(m => {
+            if (m.hostOnly) return;
             html += '<tr><td><code>' + m.key + '</code></td><td>' + m.name + '</td><td>' + m.desc + '</td><td>' + m.type + '</td></tr>';
         });
     });
@@ -209,6 +210,7 @@ function docModifiers() {
         } else if (cat.mods) {
             html += '<h4>' + cat.name + '</h4><table class="ref-table"><tr><th>' + t('docs.table_setting') + '</th><th>' + t('docs.table_name') + '</th><th>' + t('docs.table_description') + '</th><th>' + t('docs.table_type') + '</th></tr>';
             cat.mods.forEach(m => {
+                if (m.hostOnly) return;
                 html += '<tr><td><code>' + m.key + '</code></td><td>' + m.name + '</td><td>' + m.desc + '</td><td>' + m.type + '</td></tr>';
             });
             html += '</table>';
@@ -245,6 +247,7 @@ function docModifiers() {
         } else if (cat.mods) {
             html += '<h4>' + cat.name + '</h4><table class="ref-table"><tr><th>' + t('docs.table_setting') + '</th><th>' + t('docs.table_name') + '</th><th>' + t('docs.table_description') + '</th><th>' + t('docs.table_type') + '</th></tr>';
             cat.mods.forEach(m => {
+                if (m.hostOnly) return;
                 html += '<tr><td><code>' + m.key + '</code></td><td>' + m.name + '</td><td>' + m.desc + '</td><td>' + m.type + '</td></tr>';
             });
             html += '</table>';

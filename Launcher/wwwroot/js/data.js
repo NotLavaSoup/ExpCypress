@@ -1264,6 +1264,7 @@ const GAME_DATA = {
                 { key: 'SyncedGame.EnableFriendlyFire', name: 'Friendly Fire', desc: 'Allow damaging teammates', type: 'bool' },
                 { key: 'PVZServer.InActivityTimeOut', name: 'Idle Timeout', desc: 'Seconds before kicking idle players', type: 'number', placeholder: 'seconds' },
 				{ key: 'Server.OutgoingFrequency', name: 'Tick Rate', desc: 'Frequency in which the server updates the game state', type: 'number', placeholder: '15' },
+                { key: 'Cypress.EntityCapacity', name: '实体上限数', desc: '', type: 'number', placeholder: '64', defaultValue: 64, min: 1, max: 4096, id: 'entityCapacity', hostOnly: true },
                 { key: 'PVZServer.KickIdlePlayers', name: 'Kick Idle Players', desc: 'Whether to kick players for inactivity', type: 'bool' },
                 { key: 'GameMode.StoredDifficultyIndex', name: 'Difficulty', desc: 'Affects Ops mode difficulty', type: 'slider', min: 0, max: 4, step: 1, defaultValue: 0, labels: ['MP','Easy','Normal','Hard','CRAZY'] },
                 { key: 'GameMode.ModeTeamId', name: 'Force Team', desc: 'Force all players onto one team (for Boss Hunt / Infinity Time)', type: 'select', options: [{v:'',n:'Default'},{v:'1',n:'Zombies'},{v:'2',n:'Plants'}] },

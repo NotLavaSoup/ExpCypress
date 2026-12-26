@@ -50,15 +50,6 @@ function joinServer() {
     var gamePort = cachedStatus && cachedStatus.gamePort ? cachedStatus.gamePort : 0;
     if (!gamePort && typeof window._selectedBrowserGamePort !== 'undefined' && window._selectedBrowserGamePort)
         gamePort = window._selectedBrowserGamePort;
-    // Match the client's content checksum to the host's advertised lobby capacity.
-    var serverMaxPlayers = 0;
-    if (typeof selectedBrowserKey !== 'undefined' && selectedBrowserKey && typeof findBrowserServer === 'function') {
-        var _srv = findBrowserServer(selectedBrowserKey);
-        if (_srv && isFinite(+_srv.maxPlayers)) serverMaxPlayers = Math.floor(+_srv.maxPlayers);
-    }
-    if (!serverMaxPlayers && cachedStatus && isFinite(+cachedStatus.maxPlayers))
-        serverMaxPlayers = Math.floor(+cachedStatus.maxPlayers);
-
     // Side Tunnel port: explicit input wins; otherwise try the selected browser
     // entry / cached server info (their port is the side-channel port).
     var sideTunnelField = document.getElementById('sidetunnelPort');
@@ -91,8 +82,6 @@ function joinServer() {
         serverPassword: document.getElementById('serverPassword').value,
         fov: document.getElementById('fov').value,
         additionalArgs: document.getElementById('additionalArgs').value,
-        playerCount: document.getElementById('playerCount').value,
-        maxPlayers: serverMaxPlayers || '',
         useMods: document.getElementById('useModsCheckbox').checked,
         modPack: document.getElementById('modPackSelect').value,
         game: getGame()
@@ -158,6 +147,7 @@ function doStartServer() {
         startPoint: document.getElementById('startPoint').value,
         dedicatedPassword: document.getElementById('dedicatedPassword').value,
         playerCount: document.getElementById('playerCount').value,
+        entityCapacity: document.getElementById('entityCapacity') ? document.getElementById('entityCapacity').value : '64',
         usePlaylist: document.getElementById('usePlaylist').checked,
         playlist: document.getElementById('playlistSelect').value,
         allowAIBackfill: document.getElementById('allowAIBackfill').checked,
@@ -231,6 +221,10 @@ function loadUserData(data) {
     if (data.dedicatedPassword !== undefined) document.getElementById('dedicatedPassword').value = data.dedicatedPassword;
     if (data.listedInBrowser !== undefined) document.getElementById('listedInBrowser').checked = data.listedInBrowser;
     if (data.playerCount !== undefined) document.getElementById('playerCount').value = data.playerCount;
+    if (data.entityCapacity !== undefined) {
+        const entityCapacityEl = document.getElementById('entityCapacity');
+        if (entityCapacityEl) entityCapacityEl.value = data.entityCapacity;
+    }
     if (data.level) {
         let levelPickerVal = data.level;
         // GW1: saved level IDs don't include variant suffix, find matching option

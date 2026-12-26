@@ -63,6 +63,7 @@ public partial class MessageHandler
 			if (msg["inclusion"] != null) profile["Inclusion"] = (string?)msg["inclusion"];
 			if (msg["dedicatedPassword"] != null) profile["DedicatedServerPassword"] = (string?)msg["dedicatedPassword"];
 			if (msg["playerCount"] != null) profile["PlayerCount"] = (string?)msg["playerCount"];
+			if (msg["entityCapacity"] != null) profile["EntityCapacity"] = (string?)msg["entityCapacity"];
 			if (msg["startPoint"] != null) profile["StartPoint"] = (string?)msg["startPoint"];
 			if (msg["serverName"] != null) profile["ServerName"] = (string?)msg["serverName"];
 			if (msg["serverIcon"] != null) profile["ServerIcon"] = (string?)msg["serverIcon"];
@@ -170,6 +171,7 @@ public partial class MessageHandler
 					if (profile["Inclusion"] != null) response["inclusion"] = (string?)profile["Inclusion"];
 					if (profile["DedicatedServerPassword"] != null) response["dedicatedPassword"] = (string?)profile["DedicatedServerPassword"];
 					if (profile["PlayerCount"] != null) response["playerCount"] = (string?)profile["PlayerCount"];
+					if (profile["EntityCapacity"] != null) response["entityCapacity"] = (string?)profile["EntityCapacity"];
 					if (profile["StartPoint"] != null) response["startPoint"] = (string?)profile["StartPoint"];
 					if (profile["ServerName"] != null) response["serverName"] = (string?)profile["ServerName"];
 					if (profile["ServerIcon"] != null) response["serverIcon"] = (string?)profile["ServerIcon"];

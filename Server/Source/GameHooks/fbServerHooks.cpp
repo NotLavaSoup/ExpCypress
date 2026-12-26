@@ -831,9 +831,9 @@ DEFINE_HOOK(
 #endif
 
 #ifdef CYPRESS_GW2
-// The server player manager and its per-player structures are sized from the
-// lobby capacity. AI players use the same pool as humans, so the default
-// 64-player sizing overflows once waves grow beyond it.
+// The launcher's "Entity Limit" setting overrides the engine's requested
+// ServerPlayerManager capacity. Without a valid CYPRESS_ENTITY_CAPACITY value
+// the engine's own capacity is left untouched (the original 64-player setup).
 DEFINE_HOOK(
 	fb_ServerPlayerManager_ctor,
 	__fastcall,
@@ -846,10 +846,18 @@ DEFINE_HOOK(
 )
 {
 	const int requested = capacity;
-	if (capacity < 256)
-		capacity = 256;
-	CYPRESS_LOGMESSAGE(LogLevel::Info, "ServerPlayerManager ctor: requested={} using={} spectators={}",
-		requested, capacity, spectatorCapacity);
+	int configured = 0;
+	char capacityBuf[32] = {};
+	if (GetEnvironmentVariableA("CYPRESS_ENTITY_CAPACITY", capacityBuf, sizeof(capacityBuf)) > 0)
+	{
+		configured = atoi(capacityBuf);
+		if (configured < 1 || configured > 4096)
+			configured = 0;
+	}
+	if (configured > 0)
+		capacity = configured;
+	CYPRESS_LOGMESSAGE(LogLevel::Info, "ServerPlayerManager ctor: requested={} using={} spectators={} configured={}",
+		requested, capacity, spectatorCapacity, configured);
 	return Orig_fb_ServerPlayerManager_ctor(thisPtr, a2, capacity, spectatorCapacity);
 }
 

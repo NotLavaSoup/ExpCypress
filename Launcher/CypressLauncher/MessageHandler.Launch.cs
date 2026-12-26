@@ -55,9 +55,6 @@ public partial class MessageHandler
 		string serverPassword = ((string?)msg["serverPassword"]) ?? "";
 		string fovStr = ((string?)msg["fov"]) ?? "";
 		string additionalArgs = ((string?)msg["additionalArgs"]) ?? "";
-		string playerCount = ((string?)msg["playerCount"]) ?? "";
-		string serverMaxPlayers = ((string?)msg["maxPlayers"]) ?? "";
-		string entityCapacityValue = TryParseEntityCapacity(serverMaxPlayers, out _) ? serverMaxPlayers : playerCount;
 		int sideTunnelPort = 0;
 		if (int.TryParse(((string?)msg["sidetunnelPort"]) ?? "", out int parsedSideTunnelPort)
 			&& parsedSideTunnelPort > 0 && parsedSideTunnelPort <= 65535)
@@ -156,15 +153,6 @@ public partial class MessageHandler
 			launchArgs += " -Render.FovMultiplier " + (fovValue / 70.0).ToString();
 		if (!string.IsNullOrWhiteSpace(additionalArgs))
 			launchArgs += " " + additionalArgs;
-
-		// Game.MaxPlayerCount participates in the content checksum. Match it to
-		// the host's advertised capacity so clients can join servers above 64.
-		if (m_selectedGame == PVZGame.GW2
-			&& TryParseEntityCapacity(entityCapacityValue, out int entityCapacity)
-			&& !HasLaunchFlag(launchArgs, "-Game.MaxPlayerCount"))
-		{
-			launchArgs += " -Game.MaxPlayerCount " + entityCapacity;
-		}
 
 		Environment.SetEnvironmentVariable("GW_LAUNCH_ARGS", launchArgs);
 		if (m_identityJwt == null) LoadIdentityFromDisk();
@@ -297,14 +285,6 @@ public partial class MessageHandler
 				launchArgs += " -Network.MaxClientCount " + playerCount;
 			if (m_selectedGame == PVZGame.GW2 && !HasLaunchFlag(launchArgs, "-Server.OutgoingFrequency"))
 				launchArgs += " -Server.OutgoingFrequency 60";
-			// GW2 AI players share the ServerPlayerManager pool. Raise the
-			// GameSettings player cap along with Network.MaxClientCount.
-			if (m_selectedGame == PVZGame.GW2
-				&& TryParseEntityCapacity(playerCount, out int serverEntityCapacity)
-				&& !HasLaunchFlag(launchArgs, "-Game.MaxPlayerCount"))
-			{
-				launchArgs += " -Game.MaxPlayerCount " + serverEntityCapacity;
-			}
 		}
 		else
 		{
@@ -518,10 +498,14 @@ public partial class MessageHandler
 			CreateNoWindow = true
 		};
 		startInfo.Environment["CYPRESS_EMBEDDED"] = "1";
+		int configuredEntityCapacity = -1;
+		if (isServer && m_selectedGame == PVZGame.GW2)
 		{
-			string capacityText = ((string?)msg?["maxPlayers"]) ?? ((string?)msg?["playerCount"]) ?? "";
-			if (TryParseEntityCapacity(capacityText, out int capacity))
-				startInfo.Environment["CYPRESS_ENTITY_CAPACITY"] = capacity.ToString();
+			int entityCapacity = 64;
+			if (TryParseEntityCapacity(msg?["entityCapacity"]?.ToString(), out int requestedCapacity))
+				entityCapacity = requestedCapacity;
+			startInfo.Environment["CYPRESS_ENTITY_CAPACITY"] = entityCapacity.ToString();
+			configuredEntityCapacity = entityCapacity;
 		}
 		bool emancipated = (bool)(msg?["emancipated"] ?? false);
 		if (!emancipated)
@@ -632,6 +616,8 @@ public partial class MessageHandler
 				instanceLog.Write("INFO", "logs", $"Arguments: {RedactSecretArguments(args)}");
 				if (!string.IsNullOrEmpty(level))
 					instanceLog.Write("INFO", "logs", $"Level: {level}");
+				if (configuredEntityCapacity > 0)
+					instanceLog.Write("INFO", "logs", $"Entity limit: {configuredEntityCapacity}");
 			}
 		}
 		catch (Exception ex)
