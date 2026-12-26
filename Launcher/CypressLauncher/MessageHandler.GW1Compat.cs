@@ -23,6 +23,9 @@ namespace CypressLauncher;
 ///     are copied into place, together with old Core\ActivationUI.exe.
 ///   * When the last GW1 instance exits, old Activation*.dll / ActivationUI.exe
 ///     are deleted and the updated files are renamed back from *.disable.
+///   * Legacy VC++ 2010 runtime and Qt4 support DLLs missing from a newer EA
+///     install are restored from the bundle and intentionally left in place
+///     (x86 runtime/Qt in Core, x64 runtime in the game root).
 /// </summary>
 public partial class MessageHandler
 {
@@ -37,6 +40,34 @@ public partial class MessageHandler
 	private static readonly string s_gw1ActivationUi = Path.Combine("Core", "ActivationUI.exe");
 	private static readonly string s_gw1OldExe = "GW1.PreEAAC.exe";
 	private static readonly string s_gw1OldPar = "GW1.PreEAAC.par";
+
+	// The pre-EAAC Activation layer was built against the VC++ 2010 runtime and
+	// Qt4. Updated EA installs (especially on other servers) may no longer ship
+	// these old support DLLs, causing GW1.PreEAAC.exe to fail with
+	// "MSVCP100.dll was not found". Keep the full legacy Core dependency set in
+	// the bundle and restore any missing files before launching.
+	private static readonly string[] s_gw1LegacyCoreFileNames =
+	{
+		"msvcp100.dll",
+		"msvcr100.dll",
+		"libeay32.dll",
+		"ssleay32.dll",
+		"phonon4.dll",
+		"QtCore4.dll",
+		"QtGui4.dll",
+		"QtNetwork4.dll",
+		"QtWebKit4.dll",
+		"QtXml4.dll",
+		"QtXmlPatterns4.dll"
+	};
+
+	private static readonly string[] s_gw1LegacyRootRuntimeFileNames =
+	{
+		"msvcp100.dll",
+		"msvcr100.dll"
+	};
+
+	private const string GW1LegacyRuntime64DirName = "Runtime64";
 
 	private static readonly object s_gw1CompatLock = new();
 	private static int s_gw1CompatRefCount;
@@ -101,6 +132,45 @@ public partial class MessageHandler
 	{
 		string bundleDir = Path.Combine(AppContext.BaseDirectory, GW1CompatBundleDirName);
 		return File.Exists(Path.Combine(bundleDir, s_gw1OldExe));
+	}
+
+	private static void EnsureGw1BundleFile(string source, string destination, bool replaceIfDifferentSize)
+	{
+		if (!File.Exists(source))
+			throw new FileNotFoundException("GW1 pre-EAAC bundle is missing " + Path.GetFileName(Path.GetDirectoryName(source)) + "\\" + Path.GetFileName(source), source);
+		bool shouldCopy = !File.Exists(destination);
+		if (!shouldCopy && replaceIfDifferentSize)
+		{
+			try { shouldCopy = new FileInfo(destination).Length != new FileInfo(source).Length; }
+			catch { }
+		}
+		if (!shouldCopy) return;
+		Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+		File.Copy(source, destination, overwrite: true);
+	}
+
+	private static void EnsureGw1LegacySupportFiles(string bundleDir, string gameDirectory)
+	{
+		foreach (string name in s_gw1LegacyCoreFileNames)
+		{
+			string src = Path.Combine(bundleDir, "Core", name);
+			string dst = Path.Combine(gameDirectory, "Core", name);
+			// The VC++ 2010 runtime is architecture-specific and must match the
+			// bundled 32-bit ActivationUI/ActivationX86 files; replace any stale
+			// wrong-architecture copy. Qt support files are only added if absent.
+			bool isRuntime = name.Equals("msvcp100.dll", StringComparison.OrdinalIgnoreCase)
+				|| name.Equals("msvcr100.dll", StringComparison.OrdinalIgnoreCase);
+			EnsureGw1BundleFile(src, dst, replaceIfDifferentSize: isRuntime);
+		}
+
+		// GW1.PreEAAC.exe and Activation64.dll are x64. They need the x64 VC++
+		// runtime in the game root (the 32-bit runtime in Core cannot serve them).
+		foreach (string name in s_gw1LegacyRootRuntimeFileNames)
+		{
+			string src = Path.Combine(bundleDir, GW1LegacyRuntime64DirName, name);
+			string dst = Path.Combine(gameDirectory, name);
+			EnsureGw1BundleFile(src, dst, replaceIfDifferentSize: true);
+		}
 	}
 
 	private static string Gw1DisablePath(string path) => path + ".disable";
@@ -212,6 +282,10 @@ public partial class MessageHandler
 			Directory.CreateDirectory(Path.GetDirectoryName(dstUi)!);
 			File.Copy(oldUi, dstUi, overwrite: true);
 		}
+
+		// Restore any legacy runtime/Qt files that the updated EA install no
+		// longer ships. These files are intentionally left in the game directory.
+		EnsureGw1LegacySupportFiles(bundleDir, gameDirectory);
 	}
 
 	/// <summary>Call before launching a GW1 process.</summary>
