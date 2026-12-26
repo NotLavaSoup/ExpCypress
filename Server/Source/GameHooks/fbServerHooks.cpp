@@ -845,7 +845,7 @@ DEFINE_HOOK(
 	int spectatorCapacity
 )
 {
-	const int requested = capacity;
+	int requested = capacity;
 	int configured = 0;
 	char capacityBuf[32] = {};
 	if (GetEnvironmentVariableA("CYPRESS_ENTITY_CAPACITY", capacityBuf, sizeof(capacityBuf)) > 0)
@@ -855,10 +855,13 @@ DEFINE_HOOK(
 			configured = 0;
 	}
 	if (configured > 0)
+	{
+		requested = configured;
 		capacity = configured;
+	}
 	CYPRESS_LOGMESSAGE(LogLevel::Info, "ServerPlayerManager ctor: requested={} using={} spectators={} configured={}",
 		requested, capacity, spectatorCapacity, configured);
-	return Orig_fb_ServerPlayerManager_ctor(thisPtr, a2, capacity, spectatorCapacity);
+	return Orig_fb_ServerPlayerManager_ctor(thisPtr, a2, requested, spectatorCapacity);
 }
 
 DEFINE_HOOK(
