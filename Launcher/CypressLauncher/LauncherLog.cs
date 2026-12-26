@@ -18,12 +18,15 @@ namespace CypressLauncher;
 /// All logs live in &lt;launcher directory&gt;\logs. Each launcher session gets a
 /// Launcher_yyyyMMdd_N.log file; server/client instance logs use the same date and
 /// sequence scheme. When more than 15 active .log files exist, the oldest ones are
-/// moved into a Logs_yyyyMMdd_N.gz archive.
+/// moved into the pending folder; every group of 15 pending logs is compressed
+/// into one Logs_yyyyMMdd_N.gz archive.
 /// Never throws into the caller.
 /// </summary>
 internal static class LauncherLog
 {
 	private const int MaxActiveLogFiles = 15;
+	private const int LogCompressionBatchSize = 15;
+	private const string PendingLogDirectoryName = "pending";
 	private const int MaxLogSequence = 99999;
 	private static readonly UTF8Encoding s_utf8NoBom = new(false);
 	private static readonly object s_writeLock = new();
@@ -261,6 +264,18 @@ internal static class LauncherLog
 			}
 			catch { }
 		}
+		try
+		{
+			if (!string.IsNullOrEmpty(s_logDirectory) && Directory.Exists(PendingLogDirectory))
+			{
+				foreach (string pendingFile in Directory.GetFiles(PendingLogDirectory, "*.log"))
+				{
+					string pendingName = Path.GetFileName(pendingFile);
+					if (IsManagedLogName(pendingName)) result.Add(pendingName);
+				}
+			}
+		}
+		catch { }
 		return result;
 	}
 
@@ -268,8 +283,9 @@ internal static class LauncherLog
 
 	/// <summary>
 	/// Keep at most 15 active .log files. When the limit is exceeded, the oldest
-	/// (closed) excess files are bundled into one Logs_yyyyMMdd_N.gz archive and
-	/// removed. Open files are never touched.
+	/// closed excess files are moved into the pending folder. Pending logs are
+	/// compressed in complete batches of 15: one batch becomes one
+	/// Logs_yyyyMMdd_N.gz archive. Open files are never touched.
 	/// </summary>
 	private static void EnforceRetention()
 	{
@@ -285,22 +301,55 @@ internal static class LauncherLog
 					.ThenBy(f => f.Name, StringComparer.OrdinalIgnoreCase)
 					.ToList();
 				int excess = managed.Count - MaxActiveLogFiles;
-				if (excess <= 0) return;
+				if (excess > 0)
+				{
+					HashSet<string> active;
+					lock (s_fileLock) active = new HashSet<string>(s_activeLogPaths, StringComparer.OrdinalIgnoreCase);
 
-				HashSet<string> active;
-				lock (s_fileLock) active = new HashSet<string>(s_activeLogPaths, StringComparer.OrdinalIgnoreCase);
+					var candidates = managed
+						.Where(f => !active.Contains(f.FullName))
+						.Take(excess)
+						.ToList();
+					if (candidates.Count > 0)
+						MoveLogsToPending(candidates);
+				}
 
-				var candidates = managed
-					.Where(f => !active.Contains(f.FullName))
-					.Take(excess)
-					.ToList();
-				if (candidates.Count == 0) return;
-				CompressLogFiles(candidates, DateTime.Now);
+				// Compress only complete groups so one compression round (15
+				// archived logs) produces one gz instead of one gz per evicted log.
+				CompressPendingBatches();
 			}
 		}
 		catch (Exception ex)
 		{
 			try { Write("ERR", "Log retention/compression failed: " + ex.Message); } catch { }
+		}
+	}
+
+	private static void MoveLogsToPending(List<FileInfo> files)
+	{
+		Directory.CreateDirectory(PendingLogDirectory);
+		foreach (FileInfo file in files)
+		{
+			string destination = Path.Combine(PendingLogDirectory, file.Name);
+			if (File.Exists(destination))
+				throw new IOException("Pending log already exists: " + destination);
+			File.Move(file.FullName, destination);
+		}
+	}
+
+	private static void CompressPendingBatches()
+	{
+		if (string.IsNullOrEmpty(s_logDirectory) || !Directory.Exists(PendingLogDirectory)) return;
+		while (true)
+		{
+			var pending = new DirectoryInfo(PendingLogDirectory)
+				.GetFiles("*.log")
+				.Where(f => IsManagedLogName(f.Name))
+				.OrderBy(f => f.LastWriteTimeUtc)
+				.ThenBy(f => f.Name, StringComparer.OrdinalIgnoreCase)
+				.ToList();
+			if (pending.Count < LogCompressionBatchSize) return;
+			CompressLogFiles(pending.Take(LogCompressionBatchSize).ToList(), DateTime.Now);
 		}
 	}
 
@@ -365,6 +414,8 @@ internal static class LauncherLog
 		if (!string.IsNullOrWhiteSpace(envDir)) return envDir;
 		return Path.Combine(AppContext.BaseDirectory, "logs");
 	}
+
+	private static string PendingLogDirectory => Path.Combine(s_logDirectory, PendingLogDirectoryName);
 
 	private static string GetVersionText()
 	{
