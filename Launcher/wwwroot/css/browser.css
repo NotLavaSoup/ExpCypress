@@ -178,6 +178,12 @@
 .browser-entry:hover {
     background: rgba(var(--accent-rgb), 0.04);
 }
+.browser-entry.browser-entry-offline {
+    opacity: 0.78;
+}
+.browser-entry.browser-entry-offline:hover {
+    opacity: 1;
+}
 .browser-ban-btn {
     background: none;
     border: 1px solid transparent;
@@ -291,6 +297,30 @@
     vertical-align: middle;
     margin-left: 6px;
     letter-spacing: 0.3px;
+    flex-shrink: 0;
+}
+.browser-offline-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-muted);
+    background: rgba(148, 163, 184, 0.12);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 4px;
+    padding: 1px 6px;
+    vertical-align: middle;
+    margin-left: 6px;
+    letter-spacing: 0.3px;
+    flex-shrink: 0;
+}
+.browser-offline-badge::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--danger, #e87171);
     flex-shrink: 0;
 }
 .browser-entry-meta {

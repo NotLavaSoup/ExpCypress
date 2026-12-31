@@ -1,4 +1,4 @@
-﻿#include "pch.h"
+#include "pch.h"
 #include <SideChannel.h>
 #include <Cypress/Core/Logging.h>
 #include <Cypress/Core/Program.h>
@@ -769,6 +769,10 @@ namespace Cypress
 				if (!info.icon.empty()) response["icon"] = info.icon;
 				response["modded"] = info.modded;
 				if (!info.modpackUrl.empty()) response["modpackUrl"] = info.modpackUrl;
+				response["modpackRequired"] = info.modpackRequired;
+				response["modpackRecommended"] = info.modpackRecommended;
+				if (info.modpackRequired) response["modpackMode"] = "required";
+				else if (info.modpackRecommended) response["modpackMode"] = "recommended";
 				if (!info.level.empty()) response["level"] = info.level;
 				if (!info.mode.empty()) response["mode"] = info.mode;
 				SendToPeer(peer, response);
@@ -807,6 +811,9 @@ namespace Cypress
 
 				peer.name = msg.value("name", "");
 				peer.hwid = msg.value("hwid", "");
+				peer.modpackUrl = msg.value("modpackUrl", "");
+				if (peer.modpackUrl.size() > 2048)
+					peer.modpackUrl.resize(2048);
 				std::string proof = msg.value("proof", "");
 				if (msg.contains("components"))
 					peer.fingerprint = Cypress::HardwareFingerprint::fromJson(msg["components"]);

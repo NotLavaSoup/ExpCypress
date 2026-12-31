@@ -273,6 +273,9 @@ DEFINE_HOOK(
 	if (g_program->IsClient())
 		g_program->GetClient()->DisconnectSideChannel();
 
+	if (g_program->IsClient() && g_program->GetClient()->IsModpackRequired())
+		exit(0xCC1);
+
 	const char* reasonStr = "No reason provided";
 
 	if (!reasonText.empty())
@@ -307,6 +310,9 @@ DEFINE_HOOK(
 {
 	if (g_program->IsClient())
 		g_program->GetClient()->DisconnectSideChannel();
+
+	if (g_program->IsClient() && g_program->GetClient()->IsModpackRequired())
+		exit(0xCC1);
 
 	const char* reasonStr = reasonText->empty() ? "No reason provided" : reasonText->c_str();
 	std::string bodyMsg = std::format("Disconnect: {} ({})", reasonStr, fb::SecureReason_toString(reason));

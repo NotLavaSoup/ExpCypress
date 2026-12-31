@@ -164,8 +164,13 @@ function filterBrowserList() {
     _browserRenderTimer = setTimeout(_filterBrowserListNow, 100);
 }
 
+function areOfflineServersVisible() {
+    return typeof launcherSettings !== 'undefined' && launcherSettings.showOfflineServers === true;
+}
+
 function _filterBrowserListNow() {
     _browserRenderTimer = null;
+    var showOffline = areOfflineServersVisible();
     var gameFilter = document.getElementById('browserFilterGame').value;
     var searchTerm = (document.getElementById('browserSearch').value || '').toLowerCase();
     var sortBy = document.getElementById('browserSort').value || 'players';
@@ -178,7 +183,7 @@ function _filterBrowserListNow() {
         if (moddedFilter === 'modded' && !s.modded) return false;
         if (moddedFilter === 'vanilla' && s.modded) return false;
         var key = s.address + ':' + (s.port || 14638);
-        if (browserPingFailed[key]) return false;
+        if (browserPingFailed[key] && !showOffline) return false;
         var playerCount = browserPlayerCache[key] != null ? browserPlayerCache[key] : (s.players || 0);
         if (playerCount < minPlayers) return false;
         if (searchTerm) {
@@ -245,8 +250,9 @@ function renderBrowserList(servers) {
         var playerText = safePlayerCount + '/' + safeMaxPlayers;
         var gameClass = (s.game || 'GW2').toLowerCase().replace(/[^a-z0-9]/g, '');
         var cachedIcon = browserIconCache[key];
+        var isOffline = !!browserPingFailed[key];
 
-        html += '<div class="browser-entry" onclick="onBrowserEntryClick(\'' + escapeJs(key) + '\')" ondblclick="onBrowserEntryDblClick(\'' + escapeJs(key) + '\')">';
+        html += '<div class="browser-entry' + (isOffline ? ' browser-entry-offline' : '') + '" onclick="onBrowserEntryClick(\'' + escapeJs(key) + '\')" ondblclick="onBrowserEntryDblClick(\'' + escapeJs(key) + '\')">';
         // game background
         initGameBgCache();
         var gameBgUrl = GAME_BG_CACHE[s.game || 'GW2'] ? toBlobUrl(GAME_BG_CACHE[s.game || 'GW2']) : '';
@@ -263,6 +269,9 @@ function renderBrowserList(servers) {
         var iconSrc = getGameIconSrc(s.game || 'GW2');
         html += '<span class="game-pill game-pill-' + gameClass + '">' + (iconSrc ? '<img src="' + iconSrc + '" class="game-pill-icon" alt="" draggable="false">' : escapeHtml(s.game || 'GW2')) + '</span> ';
         html += '<span class="browser-entry-motd motd-rendered">' + (typeof renderMotd === 'function' ? renderMotd(motd) : escapeHtml(motd)) + '</span>';
+        if (isOffline) {
+            html += ' <span class="browser-offline-badge" title="' + escapeAttr(t('browser.offline_hint')) + '">' + escapeHtml(t('browser.offline_tag')) + '</span>';
+        }
         if (s.hasPassword) {
             html += ' <span class="browser-lock-badge"><svg class="browser-lock-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> ' + t('browser.locked_badge') + '</span>';
         }

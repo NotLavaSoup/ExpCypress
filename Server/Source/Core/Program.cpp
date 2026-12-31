@@ -591,6 +591,9 @@ namespace Cypress
 				si.icon = infoJson.value("icon", "");
 				si.modded = infoJson.value("modded", false);
 				si.modpackUrl = infoJson.value("modpackUrl", "");
+				si.modpackRequired = infoJson.value("modpackRequired", false);
+				si.modpackRecommended = infoJson.value("modpackRecommended", false);
+				if (si.modpackRequired) si.modpackRecommended = false;
 				// keep existing level/mode if not in json
 				si.level = infoJson.contains("level") ? infoJson.value("level", "") : existing.level;
 				si.mode = infoJson.contains("mode") ? infoJson.value("mode", "") : existing.mode;

@@ -82,6 +82,7 @@ public partial class MessageHandler
 
 	private PhotinoWindow? m_window;
 	private readonly Dictionary<int, GameInstance> m_instances = new();
+	private readonly Dictionary<int, string> m_instanceModPacks = new();
 	private readonly Dictionary<int, ExternalInstance> m_externalInstances = new();
 	private readonly object m_instanceLock = new();
 	private long m_lastLaunchTicks = 0;
@@ -136,6 +137,7 @@ public partial class MessageHandler
 	public void KillAllInstances(bool skipHeartbeatShutdown = false)
 	{
 		m_shuttingDown = true;
+		CancelModpackInstall();
 		if (!skipHeartbeatShutdown) ShutdownHeartbeats();
 		lock (m_instanceLock)
 		{
@@ -145,6 +147,7 @@ public partial class MessageHandler
 				try { kvp.Value.Dispose(); } catch { }
 			}
 			m_instances.Clear();
+			m_instanceModPacks.Clear();
 		}
 	}
 
@@ -274,6 +277,18 @@ public partial class MessageHandler
 					break;
 				case "startServer":
 					OnStartServer(msg);
+					break;
+				case "modpackInstall":
+					OnModpackInstall(msg);
+					break;
+				case "modpackCancel":
+					OnModpackCancel(msg);
+					break;
+				case "modpackDecline":
+					OnModpackDecline(msg);
+					break;
+				case "modpackSuppress":
+					OnModpackSuppress(msg);
 					break;
 				case "openExternal":
 					OnOpenExternal((string?)msg["url"]);

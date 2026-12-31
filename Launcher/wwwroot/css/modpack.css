@@ -1,0 +1,273 @@
+.modpack-backdrop {
+    z-index: 300;
+}
+
+.modpack-modal {
+    width: 580px;
+    max-width: 92vw;
+    max-height: 90vh;
+    overflow-y: auto;
+    gap: 14px;
+}
+
+.modpack-step {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.modpack-heading {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.modpack-heading .server-modal-title {
+    margin-bottom: 4px;
+}
+
+.modpack-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    border-radius: 50%;
+    font-weight: 800;
+    font-size: 18px;
+    line-height: 1;
+}
+
+.modpack-icon-warning {
+    color: var(--warning);
+    background: var(--warning-bg);
+    border: 1px solid rgba(var(--warning-rgb), 0.45);
+}
+
+.modpack-subtitle {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.modpack-server-line {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.modpack-server-line strong {
+    color: var(--text-primary);
+    font-weight: 600;
+    word-break: break-all;
+}
+
+.modpack-url-box {
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-input);
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.5;
+    word-break: break-all;
+    user-select: text;
+    max-height: 116px;
+    overflow-y: auto;
+}
+
+.modpack-warning {
+    border: 1px solid rgba(var(--warning-rgb), 0.5);
+    background: var(--warning-bg);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.modpack-warning-title {
+    color: var(--warning);
+    font-weight: 700;
+    font-size: 13px;
+}
+
+.modpack-warning-body {
+    color: var(--text-primary);
+    opacity: 0.88;
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+.modpack-suppress-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    align-self: flex-start;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 1.4;
+    cursor: pointer;
+    user-select: none;
+}
+
+.modpack-suppress-row input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: var(--accent-warm);
+    cursor: pointer;
+}
+
+.modpack-note {
+    border: 1px solid var(--border);
+    background: rgba(var(--bg-input-rgb), 0.55);
+    color: var(--text-secondary);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.modpack-note-danger {
+    border-color: rgba(var(--danger-rgb), 0.4);
+    background: var(--danger-bg);
+    color: var(--danger);
+}
+
+.modpack-options {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.modpack-option-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: rgba(var(--bg-input-rgb), 0.35);
+    transition: border-color var(--transition), background var(--transition);
+}
+
+.modpack-option-card.selected {
+    border-color: var(--border-focus);
+    background: rgba(var(--accent-rgb), 0.07);
+}
+
+.modpack-option-card.disabled {
+    opacity: 0.6;
+}
+
+.modpack-radio-line {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    cursor: pointer;
+    color: var(--text-primary);
+}
+
+.modpack-radio-line input[type="radio"] {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--accent-warm);
+    flex: 0 0 16px;
+}
+
+.modpack-option-title {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.modpack-option-desc {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.modpack-option-card .field-label {
+    margin-top: 2px;
+    margin-bottom: 0;
+}
+
+.modpack-option-card .text-input,
+.modpack-option-card .select-input {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.modpack-error {
+    border: 1px solid rgba(var(--danger-rgb), 0.45);
+    background: var(--danger-bg);
+    color: var(--danger);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    font-size: 12px;
+    line-height: 1.5;
+    word-break: break-word;
+}
+
+.modpack-progress-summary {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.modpack-progress-summary span:first-child {
+    color: var(--text-primary);
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.modpack-progress-track {
+    position: relative;
+    height: 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--bg-input);
+    overflow: hidden;
+}
+
+.modpack-progress-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent-warm), var(--accent));
+    transition: width 180ms ease;
+}
+
+.modpack-progress-track.indeterminate .modpack-progress-fill {
+    width: 35%;
+    transition: none;
+    animation: modpack-slide 1.35s ease-in-out infinite;
+}
+
+@keyframes modpack-slide {
+    0% { margin-left: -35%; }
+    100% { margin-left: 100%; }
+}
+
+.modpack-progress-stage {
+    min-height: 18px;
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.modpack-modal .btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}

@@ -41,10 +41,10 @@ public partial class MessageHandler
 		return s_gameToExecutableName[m_selectedGame];
 	}
 
-	private void OnJoin(JObject msg)
+	private void OnJoin(JObject msg, bool force = false)
 	{
 		long now = Environment.TickCount64;
-		if (now - m_lastLaunchTicks < 3000) return;
+		if (!force && now - m_lastLaunchTicks < 3000) return;
 		m_lastLaunchTicks = now;
 		string username = ((string?)msg["username"]) ?? "";
 		string serverIP = ((string?)msg["serverIP"]) ?? "";
@@ -128,6 +128,10 @@ public partial class MessageHandler
 		Environment.SetEnvironmentVariable("ContentId", contentId);
 
 		bool useMod = useMods && !string.IsNullOrEmpty(modPack);
+		if (useMod && m_selectedGame == PVZGame.GW2)
+			msg["modpackSourceUrl"] = ModpackInstaller.ReadSourceUrl(m_gameDirectory, modPack);
+		else
+			msg.Remove("modpackSourceUrl");
 		Environment.SetEnvironmentVariable("GAME_DATA_DIR", useMod ? Path.Combine(m_gameDirectory, "ModData", modPack) : null);
 
 		// use gamePort from serverInfo if provided, so clients connect to the right port when multiple servers run
@@ -203,6 +207,10 @@ public partial class MessageHandler
 		string serverAdditionalArgs = ((string?)msg["serverAdditionalArgs"]) ?? "";
 		bool useMods = (bool)(msg["useMods"] ?? false);
 		string modPack = ((string?)msg["modPack"]) ?? "";
+		string modpackMode = ResolveModpackMode(msg);
+		bool modpackRequired = modpackMode == "required";
+		string rawModpackUrl = ((string?)msg["modpackUrl"]) ?? "";
+		string modpackUrl = SanitizeModpackUrl(rawModpackUrl);
 		string loadScreenGameMode = ((string?)msg["loadScreenGameMode"]) ?? "";
 		string loadScreenLevelName = ((string?)msg["loadScreenLevelName"]) ?? "";
 		string loadScreenLevelDescription = ((string?)msg["loadScreenLevelDescription"]) ?? "";
@@ -270,6 +278,24 @@ public partial class MessageHandler
 		Environment.SetEnvironmentVariable("ContentId", contentId);
 
 		bool useMod = useMods && !string.IsNullOrEmpty(modPack);
+		if (!string.IsNullOrWhiteSpace(rawModpackUrl) && string.IsNullOrEmpty(modpackUrl))
+		{
+			SendStatus("Enter a valid http(s) Modpack Download Link.", "error");
+			return;
+		}
+		if (modpackRequired)
+		{
+			if (string.IsNullOrEmpty(modpackUrl))
+			{
+				SendStatus("Enter a valid http(s) Modpack Download Link before requiring a modpack.", "error");
+				return;
+			}
+			if (!useMod)
+			{
+				SendStatus("Enable Use Mods and select a modpack before requiring it.", "error");
+				return;
+			}
+		}
 		Environment.SetEnvironmentVariable("GAME_DATA_DIR", useMod ? Path.Combine(m_gameDirectory, "ModData", modPack) : null);
 		bool playlistFlag = usePlaylist && !string.IsNullOrEmpty(playlist);
 
@@ -436,12 +462,17 @@ public partial class MessageHandler
 
 	private static string SanitizeModpackUrl(string? url)
 	{
-		if (string.IsNullOrWhiteSpace(url)) return "";
-		url = url.Trim();
-		if (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
-			url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-			return url;
-		return "";
+		return ModpackInstaller.TryNormalizeUrl(url, out string normalized, out _) ? normalized : "";
+	}
+
+	private static string ResolveModpackMode(JObject? msg)
+	{
+		string? rawMode = (string?)msg?["modpackMode"];
+		if (!string.IsNullOrWhiteSpace(rawMode))
+			return rawMode.Trim().Equals("required", StringComparison.OrdinalIgnoreCase) ? "required" : "recommended";
+		if (msg?["modpackRequired"] != null && (bool)msg["modpackRequired"]!)
+			return "required";
+		return "recommended";
 	}
 
 	private int FindFreeClientGamePort()
@@ -527,6 +558,14 @@ public partial class MessageHandler
 		bool emancipated = (bool)(msg?["emancipated"] ?? false);
 		if (!emancipated)
 			startInfo.Environment["CYPRESS_MASTER_URL"] = MASTER_SERVER_URL;
+		if (!isServer)
+		{
+			string clientModpackUrl = SanitizeModpackUrl((string?)msg?["modpackSourceUrl"]);
+			if (!string.IsNullOrEmpty(clientModpackUrl))
+				startInfo.Environment["CYPRESS_MODPACK_URL"] = clientModpackUrl;
+			else
+				startInfo.Environment.Remove("CYPRESS_MODPACK_URL");
+		}
 
 		int sideChannelPort = 14638;
 		if (isServer)
@@ -672,6 +711,19 @@ public partial class MessageHandler
 						}
 						catch { }
 					}
+					else if (!isServer && msg != null && line.StartsWith('{'))
+					{
+						try
+						{
+							var j = JObject.Parse(line);
+							string? noticeType = (string?)j["t"];
+							if (noticeType == "modpackRequired")
+								HandleModpackNotice(pid, (string?)j["url"], true, msg);
+							else if (noticeType == "modpackRecommended")
+								HandleModpackNotice(pid, (string?)j["url"], false, msg);
+						}
+						catch { }
+					}
 				}
 				catch { }
 			},
@@ -690,6 +742,7 @@ public partial class MessageHandler
 				{
 					if (m_instances.Remove(pid, out var inst))
 						inst.Dispose();
+					m_instanceModPacks.Remove(pid);
 				}
 
 				if (isServer) StopHeartbeat(pid);
@@ -763,6 +816,9 @@ public partial class MessageHandler
 		lock (m_instanceLock)
 		{
 			m_instances[instance.Pid] = instance;
+			bool instanceUsesMods = (bool)(msg?["useMods"] ?? false);
+			string instanceModPack = ((string?)msg?["modPack"]) ?? "";
+			m_instanceModPacks[instance.Pid] = instanceUsesMods && !string.IsNullOrWhiteSpace(instanceModPack) ? instanceModPack : "";
 		}
 
 		var instanceMsg = new JObject
@@ -781,10 +837,14 @@ public partial class MessageHandler
 			string icon = ((string?)msg?["serverIcon"]) ?? "";
 			bool modded = (bool)(msg?["useMods"] ?? false);
 			string modpackUrl = SanitizeModpackUrl((string?)msg?["modpackUrl"]);
+			bool modpackRequired = ResolveModpackMode(msg) == "required" && !string.IsNullOrEmpty(modpackUrl);
+			bool modpackRecommended = ResolveModpackMode(msg) == "recommended" && !string.IsNullOrEmpty(modpackUrl);
 			if (!string.IsNullOrEmpty(motd)) instanceMsg["motd"] = motd;
 			if (!string.IsNullOrEmpty(icon)) instanceMsg["icon"] = icon;
 			instanceMsg["modded"] = modded;
 			if (!string.IsNullOrEmpty(modpackUrl)) instanceMsg["modpackUrl"] = modpackUrl;
+			instanceMsg["modpackRequired"] = modpackRequired;
+			instanceMsg["modpackRecommended"] = modpackRecommended;
 		}
 		else
 		{
@@ -805,13 +865,17 @@ public partial class MessageHandler
 			string serverIcon = ((string?)msg?["serverIcon"]) ?? "";
 			bool useMods = (bool)(msg?["useMods"] ?? false);
 			string modpackUrl = SanitizeModpackUrl((string?)msg?["modpackUrl"]);
-			if (!string.IsNullOrEmpty(serverName) || !string.IsNullOrEmpty(serverIcon) || useMods || !string.IsNullOrEmpty(modpackUrl))
+			bool modpackRequired = ResolveModpackMode(msg) == "required" && !string.IsNullOrEmpty(modpackUrl);
+			bool modpackRecommended = ResolveModpackMode(msg) == "recommended" && !string.IsNullOrEmpty(modpackUrl);
+			if (!string.IsNullOrEmpty(serverName) || !string.IsNullOrEmpty(serverIcon) || useMods || !string.IsNullOrEmpty(modpackUrl) || modpackRequired || modpackRecommended)
 			{
 				var infoJson = new JObject();
 				if (!string.IsNullOrEmpty(serverName)) infoJson["motd"] = serverName;
 				if (!string.IsNullOrEmpty(serverIcon)) infoJson["icon"] = serverIcon;
 				infoJson["modded"] = useMods;
 				if (!string.IsNullOrEmpty(modpackUrl)) infoJson["modpackUrl"] = modpackUrl;
+				infoJson["modpackRequired"] = modpackRequired;
+				infoJson["modpackRecommended"] = modpackRecommended;
 				instance.SendCommand("Cypress.SetServerInfo " + infoJson.ToString(Newtonsoft.Json.Formatting.None));
 			}
 
@@ -849,6 +913,8 @@ public partial class MessageHandler
 				if (!string.IsNullOrEmpty(serverIcon)) heartbeatData["icon"] = serverIcon;
 				if (useMods) heartbeatData["modded"] = true;
 				if (!string.IsNullOrEmpty(modpackUrl)) heartbeatData["modpackUrl"] = modpackUrl;
+				if (modpackRequired) heartbeatData["modpackRequired"] = true;
+				if (modpackRecommended) heartbeatData["modpackRecommended"] = true;
 				if (!string.IsNullOrWhiteSpace(((string?)msg?["dedicatedPassword"]) ?? "")) heartbeatData["hasPassword"] = true;
 
 				string vpnType = ((string?)msg?["vpnType"]) ?? "";

@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <AssemblyName>CypressLauncher</AssemblyName>
     <OutputType>WinExe</OutputType>
@@ -73,6 +73,14 @@
     <Content Include="..\Server\Resources\GW1_PreEAAC\**" Link="GW1_PreEAAC\%(RecursiveDir)%(Filename)%(Extension)">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="ModLoader\runtime\**\*" Link="ModLoader\%(RecursiveDir)%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Remove="ModLoader\**" />
+    <None Remove="ModLoader\**" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="NSec.Cryptography" Version="24.4.0" />
@@ -93,5 +101,11 @@
   <Target Name="PruneWebView2WpfArtifacts" AfterTargets="Build;Publish" Condition="'$(TargetFramework)' == 'net8.0-windows'">
     <Delete Files="$(OutputPath)Microsoft.Web.WebView2.Wpf.dll;$(OutputPath)Microsoft.Web.WebView2.Wpf.xml" />
     <Delete Files="$(PublishDir)Microsoft.Web.WebView2.Wpf.dll;$(PublishDir)Microsoft.Web.WebView2.Wpf.xml" Condition="'$(PublishDir)' != ''" />
+  </Target>
+  <Target Name="StageModLoaderRuntime" AfterTargets="Publish" Condition="'$(TargetFramework)' == 'net8.0-windows' and Exists('$(MSBuildProjectDirectory)\ModLoader\runtime')">
+    <ItemGroup>
+      <_ModLoaderRuntimeFiles Include="$(MSBuildProjectDirectory)\ModLoader\runtime\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_ModLoaderRuntimeFiles)" DestinationFiles="@(_ModLoaderRuntimeFiles->'$(PublishDir)ModLoader\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
 </Project>

@@ -310,6 +310,31 @@
                     </div>
                 </div>
                 <div class="form-group">
+                    <label class="field-label" data-i18n="settings_page.browser_options">Server Browser</label>
+                    <div class="settings-switch-list">
+                        <div class="settings-switch-row">
+                            <div class="settings-switch-info">
+                                <span class="settings-switch-label" data-i18n="settings_page.show_offline_servers">Show Offline Servers</span>
+                                <span class="settings-switch-desc" data-i18n="settings_page.show_offline_servers_desc">Keep servers that fail the online check visible in the server browser and mark them as offline.</span>
+                            </div>
+                            <label class="theme-toggle">
+                                <input type="checkbox" id="setShowOfflineServers" data-setting="showOfflineServers">
+                                <span class="theme-toggle-track"><span class="theme-toggle-thumb"></span></span>
+                            </label>
+                        </div>
+                        <div class="settings-switch-row">
+                            <div class="settings-switch-info">
+                                <span class="settings-switch-label" data-i18n="settings_page.show_modpack_prompts">Show Recommended Modpack Prompts</span>
+                                <span class="settings-switch-desc" data-i18n="settings_page.show_modpack_prompts_desc">Show an install prompt when joining a server that recommends a modpack. When off, recommended prompts are skipped for every server; required modpacks still prompt.</span>
+                            </div>
+                            <label class="theme-toggle">
+                                <input type="checkbox" id="setShowRecommendedModpackPrompts" data-setting="showRecommendedModpackPrompts">
+                                <span class="theme-toggle-track"><span class="theme-toggle-thumb"></span></span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-group">
                     <label class="field-label" data-i18n="settings_page.join_connection_display">Connection Path Display</label>
                     <div class="segmented-control settings-segmented" id="joinConnectionDisplayControl">
                         <button type="button" class="segmented-btn active" data-value="direct" onclick="setJoinConnectionDisplay('direct')" data-i18n="settings_page.conn_direct">Direct / VPN only</button>
@@ -405,6 +430,30 @@
                     <select id="settingsModPackSelect" class="select-input" disabled onchange="onSettingsModPackChanged(this.value)">
                         <option value="" data-i18n="sidebar.select_modpack">Select ModPack...</option>
                     </select>
+                </div>
+                <div class="form-group">
+                    <label class="field-label" for="settingsModCasSize" data-i18n="settings_page.mod_cas_size_label">Max CAS File Size</label>
+                    <select id="settingsModCasSize" class="select-input" onchange="onSettingsModCasSizeChanged(this.value)">
+                        <option value="1GB">1GB</option>
+                        <option value="512MB">512MB</option>
+                        <option value="256MB">256MB</option>
+                    </select>
+                    <span class="field-hint" data-i18n="settings_page.mod_cas_size_hint">Maximum size of CAS files written when applying mods. Higher values improve mod compatibility but may reduce stability.</span>
+                </div>
+                <div class="form-group">
+                    <label class="field-label" for="settingsModMaxThreads" data-i18n="settings_page.mod_max_threads_label">Max Threads</label>
+                    <input type="number" id="settingsModMaxThreads" class="text-input mod-threads-input" min="-1" max="128" step="1" value="-1" onchange="onSettingsModMaxThreadsChanged(this.value)">
+                    <span class="field-hint" data-i18n="settings_page.mod_max_threads_hint">Maximum threads used when applying mods. -1 means unlimited. Use 1 for HDD or low memory, 2 for SSD, or 4+ for a fast SSD.</span>
+                </div>
+                <div class="settings-switch-row">
+                    <div class="settings-switch-info">
+                        <span class="settings-switch-label" data-i18n="settings_page.mod_lower_priority_label">Lower Thread Priority</span>
+                        <span class="settings-switch-desc" data-i18n="settings_page.mod_lower_priority_desc">Run mod applying threads at a lower priority so other apps stay responsive while the installer runs.</span>
+                    </div>
+                    <label class="theme-toggle">
+                        <input type="checkbox" id="setModLoaderLowerThreadPriority" data-setting="modLoaderLowerThreadPriority">
+                        <span class="theme-toggle-track"><span class="theme-toggle-thumb"></span></span>
+                    </label>
                 </div>
             </div>
         </section>
@@ -857,6 +906,15 @@
                             <label class="field-label" for="modpackUrl" data-i18n="host.modpack_url_label">Modpack Download Link</label>
                             <input type="text" id="modpackUrl" class="text-input" placeholder="https://example.com/my-modpack.zip" data-i18n-placeholder="host.modpack_url_placeholder">
                             <span class="field-hint" data-i18n="host.modpack_url_hint">If your server uses mods, provide a download link so players can grab the modpack.</span>
+                        </div>
+                        <div class="form-group full-width">
+                            <label class="field-label" data-i18n="host.modpack_mode_label">Modpack Installation</label>
+                            <div class="segmented-control modpack-mode-control" id="modpackModeControl">
+                                <button type="button" class="segmented-btn active" data-value="recommended" onclick="setModpackMode('recommended')" data-i18n="host.modpack_mode_recommended">Recommended</button>
+                                <button type="button" class="segmented-btn" data-value="required" onclick="setModpackMode('required')" data-i18n="host.modpack_mode_required">Required</button>
+                            </div>
+                            <input type="hidden" id="modpackMode" value="recommended">
+                            <span class="field-hint" id="modpackModeHint" data-i18n="host.modpack_mode_recommended_hint">When players join, their launcher asks whether to install this modpack. They may still enter the server without it.</span>
                         </div>
                         <div class="form-group full-width">
                             <label class="toggle-row">
@@ -1853,6 +1911,96 @@
             <div class="cypress-dialog-actions">
                 <button class="btn btn-sm btn-secondary" id="cypressDialogCancelBtn" onclick="cypressDialogCancel()" data-i18n="common.cancel">Cancel</button>
                 <button class="btn btn-sm btn-primary" id="cypressDialogOkBtn" onclick="cypressDialogOk()" data-i18n="common.ok">OK</button>
+            </div>
+        </div>
+    </div>
+    <div class="server-modal-backdrop modpack-backdrop" id="modpackModalBackdrop" style="display:none;">
+        <div class="server-modal modpack-modal" role="dialog" aria-modal="true" aria-labelledby="modpackTitle">
+            <div id="modpackStepPrompt" class="modpack-step">
+                <div class="modpack-heading">
+                    <div class="modpack-icon modpack-icon-warning">!</div>
+                    <div>
+                        <h3 class="server-modal-title" id="modpackTitle" data-i18n="modpack.prompt_title">Modpack Required</h3>
+                        <p class="modpack-subtitle" id="modpackPromptDesc" data-i18n="modpack.prompt_desc">This server requires a modpack before you can play. Review the download link below.</p>
+                    </div>
+                </div>
+                <div class="modpack-server-line" id="modpackServerLine" style="display:none;">
+                    <span data-i18n="modpack.server_label">Server</span>
+                    <strong id="modpackServerAddress"></strong>
+                </div>
+                <div class="form-group">
+                    <label class="field-label" data-i18n="modpack.link_label">Download Link</label>
+                    <div class="modpack-url-box" id="modpackUrlText"></div>
+                </div>
+                <div class="modpack-warning">
+                    <div class="modpack-warning-title" data-i18n="modpack.warning_title">Only download from servers you trust</div>
+                    <div class="modpack-warning-body" data-i18n="modpack.warning_body">Modpacks are files supplied by third parties, and Cypress cannot verify what they contain. Never trust an unknown link or download from a server you do not know.</div>
+                </div>
+                <div class="modpack-note modpack-note-danger" id="modpackUnsupportedNote" style="display:none;" data-i18n="modpack.unsupported">Automatic modpack installation is currently supported for Garden Warfare 2 only.</div>
+                <label class="modpack-suppress-row" id="modpackSuppressRow">
+                    <input type="checkbox" id="modpackDontAsk">
+                    <span data-i18n="modpack.dont_ask_again">Don't ask again</span>
+                </label>
+                <div class="server-modal-actions">
+                    <button class="btn btn-secondary" id="modpackPromptCancelBtn" onclick="modpackDecline()" data-i18n="modpack.cancel">Cancel</button>
+                    <button class="btn btn-primary" id="modpackDownloadBtn" onclick="modpackShowLocation()" data-i18n="modpack.download_btn">Download Modpack</button>
+                </div>
+            </div>
+            <div id="modpackStepLocation" class="modpack-step" style="display:none;">
+                <h3 class="server-modal-title" data-i18n="modpack.location_title">Choose ModData Location</h3>
+                <p class="modpack-subtitle" data-i18n="modpack.location_desc">The modpack will be downloaded and built into a Frosty ModData folder by the launcher's built-in mod loader.</p>
+                <div class="modpack-note" data-i18n="modpack.restart_note">After installation the running game client will be closed and reconnected with the modpack.</div>
+                <div class="modpack-options">
+                    <div class="modpack-option-card" id="modpackNewCard">
+                        <label class="modpack-radio-line">
+                            <input type="radio" name="modpackMode" value="new" id="modpackModeNew" checked onchange="onModpackModeChange()">
+                            <span class="modpack-option-title" data-i18n="modpack.option_new">Create a new ModData</span>
+                        </label>
+                        <p class="modpack-option-desc" data-i18n="modpack.option_new_desc">Keeps your existing ModData folders untouched. Recommended.</p>
+                        <label class="field-label" for="modpackNewName" data-i18n="modpack.new_name_label">New ModData name</label>
+                        <input type="text" id="modpackNewName" class="text-input" maxlength="48" autocomplete="off" oninput="clearModpackLocationError()">
+                    </div>
+                    <div class="modpack-option-card" id="modpackOverwriteCard">
+                        <label class="modpack-radio-line">
+                            <input type="radio" name="modpackMode" value="overwrite" id="modpackModeOverwrite" onchange="onModpackModeChange()">
+                            <span class="modpack-option-title" data-i18n="modpack.option_overwrite">Overwrite an existing ModData</span>
+                        </label>
+                        <p class="modpack-option-desc" data-i18n="modpack.option_overwrite_desc">Replaces the selected ModData with the server's modpack.</p>
+                        <select id="modpackExistingSelect" class="select-input" onchange="onModpackModeChange()"></select>
+                        <div class="modpack-note modpack-note-danger" data-i18n="modpack.overwrite_warning">All mods in the selected ModData will be replaced. This cannot be undone.</div>
+                    </div>
+                </div>
+                <div class="modpack-error" id="modpackLocationError" style="display:none;"></div>
+                <div class="server-modal-actions">
+                    <button class="btn btn-secondary" onclick="modpackBackToPrompt()" data-i18n="modpack.back">Back</button>
+                    <button class="btn btn-secondary" onclick="modpackDecline()" data-i18n="modpack.cancel">Cancel</button>
+                    <button class="btn btn-primary" id="modpackInstallBtn" onclick="modpackStartInstall()" data-i18n="modpack.install_btn">Install Modpack</button>
+                </div>
+            </div>
+            <div id="modpackStepProgress" class="modpack-step" style="display:none;">
+                <h3 class="server-modal-title" data-i18n="modpack.progress_title">Installing Modpack</h3>
+                <p class="modpack-subtitle" data-i18n="modpack.progress_wait">Downloading the modpack and building its ModData. This can take several minutes.</p>
+                <div class="modpack-progress-summary">
+                    <span id="modpackProgressPack"></span>
+                    <span id="modpackProgressPercent">0%</span>
+                </div>
+                <div class="modpack-progress-track" id="modpackProgressTrack">
+                    <div class="modpack-progress-fill" id="modpackProgressFill"></div>
+                </div>
+                <div class="modpack-progress-stage" id="modpackProgressStage"></div>
+                <div class="modpack-note" data-i18n="modpack.progress_note">Do not close the launcher while installation is running. The first installation may take longer while game data is indexed.</div>
+                <div class="server-modal-actions">
+                    <button class="btn btn-secondary" id="modpackCancelInstallBtn" onclick="modpackCancelInstall()" data-i18n="modpack.cancel_install">Cancel</button>
+                </div>
+            </div>
+            <div id="modpackStepError" class="modpack-step" style="display:none;">
+                <h3 class="server-modal-title" data-i18n="modpack.error_title">Modpack Installation Failed</h3>
+                <div class="modpack-error" id="modpackErrorText"></div>
+                <p class="modpack-subtitle" data-i18n="modpack.error_hint">The modpack was not applied. You can retry the installation or close this prompt and join the server again.</p>
+                <div class="server-modal-actions">
+                    <button class="btn btn-secondary" onclick="modpackDecline()" data-i18n="modpack.close">Close</button>
+                    <button class="btn btn-primary" onclick="modpackRetry()" data-i18n="modpack.retry">Retry</button>
+                </div>
             </div>
         </div>
     </div>

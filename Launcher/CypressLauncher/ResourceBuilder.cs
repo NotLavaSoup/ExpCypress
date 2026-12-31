@@ -30,6 +30,7 @@ internal static class ResourceBuilder
 		"wwwroot.css.browser.css",
 		"wwwroot.css.auth.css",
 		"wwwroot.css.moderator.css",
+		"wwwroot.css.modpack.css",
 	};
 
 	private static readonly string[] s_jsOrder =
@@ -55,6 +56,7 @@ internal static class ResourceBuilder
 		"wwwroot.js.moderator.js",
 		"wwwroot.js.updates.js",
 		"wwwroot.js.settings-page.js",
+		"wwwroot.js.modpack.js",
 		"wwwroot.js.docs.js",
 		"wwwroot.js.init.js",
 	};

@@ -77,6 +77,9 @@ public partial class MessageHandler
 			if (msg["startPoint"] != null) profile["StartPoint"] = (string?)msg["startPoint"];
 			if (msg["serverName"] != null) profile["ServerName"] = (string?)msg["serverName"];
 			if (msg["serverIcon"] != null) profile["ServerIcon"] = (string?)msg["serverIcon"];
+			if (msg["modpackUrl"] != null) profile["ModpackUrl"] = (string?)msg["modpackUrl"];
+			if (msg["modpackMode"] != null) profile["ModpackMode"] = (string?)msg["modpackMode"];
+			else if (msg["modpackRequired"] != null) profile["ModpackMode"] = ((bool?)msg["modpackRequired"] ?? false) ? "required" : "recommended";
 			root[game] = profile;
 
 			File.WriteAllText(filePath, root.ToString());
@@ -190,6 +193,9 @@ public partial class MessageHandler
 					if (profile["StartPoint"] != null) response["startPoint"] = (string?)profile["StartPoint"];
 					if (profile["ServerName"] != null) response["serverName"] = (string?)profile["ServerName"];
 					if (profile["ServerIcon"] != null) response["serverIcon"] = (string?)profile["ServerIcon"];
+					if (profile["ModpackUrl"] != null) response["modpackUrl"] = (string?)profile["ModpackUrl"];
+					if (profile["ModpackMode"] != null) response["modpackMode"] = (string?)profile["ModpackMode"];
+					else if (profile["ModpackRequired"] != null) response["modpackMode"] = ((bool?)profile["ModpackRequired"] ?? false) ? "required" : "recommended";
 				}
 
 				if (root["ServerList"] is JArray sl)

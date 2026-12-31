@@ -342,14 +342,7 @@ public partial class MessageHandler
 
 	private void OnGetModPacks()
 	{
-		var packs = new JArray();
-		string modDataPath = Path.Combine(m_gameDirectory, "ModData");
-		if (Directory.Exists(m_gameDirectory) && Directory.Exists(modDataPath))
-		{
-			foreach (string dir in Directory.GetDirectories(modDataPath))
-				packs.Add(dir.Split('\\').Last());
-		}
-		Send(new JObject { ["type"] = "modPacks", ["packs"] = packs });
+		SendModPacksList();
 	}
 
 	private void OnGetPlaylists()

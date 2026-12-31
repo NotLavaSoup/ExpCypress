@@ -151,6 +151,15 @@ window.external.receiveMessage(function (msg) {
         case 'status': showStatus(data.text, data.level || 'info'); break;
         case 'gameDir': setGameDir(data.path); break;
         case 'loadUserData': loadUserData(data); break;
+        case 'modpackRequiredPrompt':
+        case 'modpackInstallAccepted':
+        case 'modpackProgress':
+        case 'modpackRejected':
+        case 'modpackError':
+        case 'modpackCancelled':
+        case 'modpackInstalled':
+            if (typeof handleModpackMessage === 'function') handleModpackMessage(data);
+            break;
         case 'modPacks':
             populateSelect('modPackSelect', data.packs);
             if (typeof syncSettingsModPackOptions === 'function') syncSettingsModPackOptions();

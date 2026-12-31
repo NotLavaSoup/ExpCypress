@@ -71,6 +71,32 @@ namespace Cypress
 			CYPRESS_LOGMESSAGE(LogLevel::Info, "Freecam {}", nowActive ? "activated" : "deactivated");
 		});
 
+		// The server requires a different modpack: tell the launcher, and let the
+		// disconnect hook exit without a blocking in-game message box.
+		m_sideChannel.SetHandler("modpackRequired", [this](const nlohmann::json& msg, SideChannelPeer& peer)
+		{
+			m_modpackRequired.store(true);
+			std::string url = msg.value("url", msg.value("modpackUrl", ""));
+			nlohmann::json notice = {
+				{"t", "modpackRequired"},
+				{"url", url},
+				{"required", true}
+			};
+			Cypress_WriteRawStdout(notice.dump() + "\n");
+		});
+
+		// Recommended modpacks also notify the launcher, but never kick the client.
+		m_sideChannel.SetHandler("modpackRecommended", [](const nlohmann::json& msg, SideChannelPeer& peer)
+		{
+			std::string url = msg.value("url", msg.value("modpackUrl", ""));
+			nlohmann::json notice = {
+				{"t", "modpackRecommended"},
+				{"url", url},
+				{"required", false}
+			};
+			Cypress_WriteRawStdout(notice.dump() + "\n");
+		});
+
 		// Queue the auth payload before connecting: the server sends its nonce
 		// immediately on accept and the receive thread may process it before
 		// Connect() returns. Without this ordering the challenge can be missed
@@ -94,6 +120,16 @@ namespace Cypress
 		else
 		{
 			CYPRESS_LOGMESSAGE(LogLevel::Warning, "SideChannel: No CYPRESS_IDENTITY_JWT env var (err={})", GetLastError());
+		}
+
+		// report the active modpack (if the launcher installed one from a server)
+		const char* modpackUrl = std::getenv("CYPRESS_MODPACK_URL");
+		if (modpackUrl && modpackUrl[0] != '\0')
+		{
+			std::string url(modpackUrl);
+			if (url.size() > 2048)
+				url.resize(2048);
+			authMsg["modpackUrl"] = url;
 		}
 
 		// mod token is pushed via stdin after launch, triggers modTokenUpdate flow

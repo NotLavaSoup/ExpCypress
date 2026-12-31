@@ -178,7 +178,10 @@
     padding: 8px 10px;
 }
 .settings-card .fov-input {
-    width: 96px;
+  width: 96px;
+}
+.settings-card .mod-threads-input {
+  width: 120px;
 }
 .settings-card .select-input {
     max-width: 100%;

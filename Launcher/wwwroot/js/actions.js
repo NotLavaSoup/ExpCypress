@@ -26,6 +26,25 @@ function updateModStatusPill() {
     label.textContent = modsOn ? t('sidebar.mods_enabled') : t('sidebar.vanilla');
 }
 
+function setModpackMode(mode) {
+    mode = mode === 'required' ? 'required' : 'recommended';
+    var input = document.getElementById('modpackMode');
+    if (input) input.value = mode;
+    var control = document.getElementById('modpackModeControl');
+    if (control) {
+        control.querySelectorAll('.segmented-btn').forEach(function (btn) {
+            btn.classList.toggle('active', btn.getAttribute('data-value') === mode);
+        });
+    }
+    var hint = document.getElementById('modpackModeHint');
+    if (hint) {
+        var key = mode === 'required' ? 'host.modpack_mode_required_hint' : 'host.modpack_mode_recommended_hint';
+        hint.setAttribute('data-i18n', key);
+        var text = t(key);
+        hint.textContent = text === key ? '' : text;
+    }
+}
+
 function togglePlaylist() {
     const checked = document.getElementById('usePlaylist').checked;
     document.getElementById('playlistSelect').disabled = !checked;
@@ -202,9 +221,10 @@ function doStartServer() {
         blockIdNames: document.getElementById('blockIdNames').checked,
         requireCypressAccount: document.getElementById('requireCypressAccount').checked,
         allowGlobalMods: document.getElementById('allowGlobalMods').checked,
-        autoRestartAfterCrash: document.getElementById('autoRestartAfterCrash').checked,
-        modpackUrl: document.getElementById('modpackUrl').value,
-        vpnType: document.getElementById('hostVpnEnabled').checked ? document.getElementById('hostVpnType').value : '',
+  autoRestartAfterCrash: document.getElementById('autoRestartAfterCrash').checked,
+  modpackUrl: document.getElementById('modpackUrl').value,
+  modpackMode: document.getElementById('modpackMode').value,
+  vpnType: document.getElementById('hostVpnEnabled').checked ? document.getElementById('hostVpnType').value : '',
         vpnNetwork: document.getElementById('hostVpnEnabled').checked ? document.getElementById('hostVpnNetwork').value : '',
         vpnPassword: document.getElementById('hostVpnEnabled').checked ? document.getElementById('hostVpnPassword').value : '',
         loadScreenGameMode: lsOverrides.mode || '',
@@ -295,6 +315,8 @@ function loadUserData(data) {
     }
     if (data.serverName !== undefined) setMotdRaw(data.serverName);
     if (data.modpackUrl !== undefined) document.getElementById('modpackUrl').value = data.modpackUrl;
+    if (data.modpackMode !== undefined) setModpackMode(data.modpackMode);
+    else if (data.modpackRequired !== undefined) setModpackMode(data.modpackRequired ? 'required' : 'recommended');
     if (data.serverIcon && typeof isValidBase64 === 'function' && isValidBase64(data.serverIcon)) {
         document.getElementById('serverIconData').value = data.serverIcon;
         document.getElementById('serverIconPreview').innerHTML = '<img src="data:image/jpeg;base64,' + data.serverIcon + '" alt="Server Icon" draggable="false">';

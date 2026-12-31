@@ -5,6 +5,9 @@
 #include <cstring>
 #include <string>
 #include <array>
+#include <algorithm>
+#include <chrono>
+#include <thread>
 #include <unordered_map>
 #include <format>
 #include <Cypress/Core/Program.h>
@@ -84,6 +87,43 @@ namespace
 }
 
 using namespace fb;
+
+static std::string NormalizeModpackUrlForCompare(std::string url)
+{
+	const size_t first = url.find_first_not_of(" \t\r\n");
+	if (first == std::string::npos)
+		return "";
+	const size_t last = url.find_last_not_of(" \t\r\n");
+	url = url.substr(first, last - first + 1);
+	std::transform(url.begin(), url.end(), url.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+	return url;
+}
+
+static void ScheduleModpackKick(std::string playerName, std::string reason)
+{
+	std::thread([playerName = std::move(playerName), reason = std::move(reason)]()
+	{
+		for (int attempt = 0; attempt < 80; ++attempt)
+		{
+			std::this_thread::sleep_for(std::chrono::milliseconds(attempt == 0 ? 800 : 200));
+			fb::ServerGameContext* gameContext = fb::ServerGameContext::GetInstance();
+			if (!gameContext || !gameContext->m_serverPlayerManager)
+				continue;
+			fb::ServerPlayer* player = gameContext->m_serverPlayerManager->findHumanByName(playerName.c_str());
+			if (!player)
+				continue;
+#ifdef CYPRESS_BFN
+			fb::ServerConnection* conn = gameContext->m_serverPeer->connectionForPlayer(player);
+			if (conn) conn->disconnect(fb::SecureReason_KickedOut, reason.c_str());
+#else
+			eastl::string kickMsg(reason.c_str());
+			player->disconnect(fb::SecureReason_KickedOut, kickMsg);
+#endif
+			CYPRESS_LOGTOSERVER(LogLevel::Info, "Kicked {} - required modpack not installed", playerName);
+			return;
+		}
+	}).detach();
+}
 
 // comma separates name from reason
 static void ParseFirstArg(const std::string& input, std::string& first, std::string& remainder)
@@ -1308,22 +1348,52 @@ namespace Cypress
 			m_playerHwCache[peer.name] = { peer.hwid, peer.fingerprint };
 
 			auto* banlist = GetServerBanlist();
-			if (!banlist->IsBanned(peer.name.c_str(), peer.hwid.c_str(), &peer.fingerprint, peer.accountId.empty() ? nullptr : peer.accountId.c_str())) return;
-
-			// if they slipped past the game hook -> find and kick them now
-			banlist->SpreadComponents(peer.fingerprint, peer.name.c_str());
-			fb::ServerGameContext* gameContext = fb::ServerGameContext::GetInstance();
-			if (!gameContext || !gameContext->m_serverPlayerManager) return;
-			fb::ServerPlayer* player = gameContext->m_serverPlayerManager->findHumanByName(peer.name.c_str());
-			if (!player) return;
+			if (banlist->IsBanned(peer.name.c_str(), peer.hwid.c_str(), &peer.fingerprint, peer.accountId.empty() ? nullptr : peer.accountId.c_str()))
+			{
+				// if they slipped past the game hook -> find and kick them now
+				banlist->SpreadComponents(peer.fingerprint, peer.name.c_str());
+				fb::ServerGameContext* gameContext = fb::ServerGameContext::GetInstance();
+				if (!gameContext || !gameContext->m_serverPlayerManager) return;
+				fb::ServerPlayer* player = gameContext->m_serverPlayerManager->findHumanByName(peer.name.c_str());
+				if (!player) return;
 #ifdef CYPRESS_BFN
-			fb::ServerConnection* conn = gameContext->m_serverPeer->connectionForPlayer(player);
-			if (conn) conn->disconnect(fb::SecureReason_Banned, "Banned from server");
+				fb::ServerConnection* conn = gameContext->m_serverPeer->connectionForPlayer(player);
+				if (conn) conn->disconnect(fb::SecureReason_Banned, "Banned from server");
 #else
-			eastl::string banMsg = "Banned from server";
-			player->disconnect(fb::SecureReason_Banned, banMsg);
+				eastl::string banMsg = "Banned from server";
+				player->disconnect(fb::SecureReason_Banned, banMsg);
 #endif
-			CYPRESS_LOGTOSERVER(LogLevel::Info, "Late-kicked banned player {} after side-channel auth", peer.name);
+				CYPRESS_LOGTOSERVER(LogLevel::Info, "Late-kicked banned player {} after side-channel auth", peer.name);
+				return;
+			}
+
+			// enforce the required modpack advertised in ServerInfo
+			ServerInfo serverInfo = m_sideChannel.GetServerInfo();
+			if (!serverInfo.modpackUrl.empty()
+				&& NormalizeModpackUrlForCompare(peer.modpackUrl) != NormalizeModpackUrlForCompare(serverInfo.modpackUrl))
+			{
+				if (serverInfo.modpackRequired)
+				{
+					CYPRESS_LOGTOSERVER(LogLevel::Info, "Notifying {} that this server requires a modpack", peer.name);
+					m_sideChannel.SendToPeer(peer, {
+						{"type", "modpackRequired"},
+						{"url", serverInfo.modpackUrl},
+						{"modpackUrl", serverInfo.modpackUrl},
+						{"required", true}
+					});
+					ScheduleModpackKick(peer.name, "Server requires the modpack. Install it in the launcher and rejoin.");
+				}
+				else if (serverInfo.modpackRecommended)
+				{
+					CYPRESS_LOGTOSERVER(LogLevel::Info, "Recommending modpack to {}", peer.name);
+					m_sideChannel.SendToPeer(peer, {
+						{"type", "modpackRecommended"},
+						{"url", serverInfo.modpackUrl},
+						{"modpackUrl", serverInfo.modpackUrl},
+						{"required", false}
+					});
+				}
+			}
 		});
 
 		// kick players who fail identity verification

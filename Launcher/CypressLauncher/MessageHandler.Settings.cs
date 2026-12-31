@@ -27,6 +27,11 @@ public partial class MessageHandler
 			["showQuickMods"] = true,
 			["showSavedServers"] = true,
 			["showSideTunnel"] = true,
+			["showOfflineServers"] = false,
+			["showRecommendedModpackPrompts"] = true,
+			["modLoaderMaxCasFileSize"] = "1GB",
+			["modLoaderMaxThreads"] = -1,
+			["modLoaderLowerThreadPriority"] = true,
 			["joinConnectionDisplay"] = "direct",
 			["updateUpstream"] = true,
 			["updateExpCypress"] = false
@@ -50,6 +55,16 @@ public partial class MessageHandler
 				merged["joinConnectionDisplay"] = NormalizeJoinConnectionDisplay((string?)prop.Value);
 				continue;
 			}
+			if (prop.Name == "modLoaderMaxCasFileSize")
+			{
+				merged["modLoaderMaxCasFileSize"] = NormalizeModLoaderMaxCasFileSize((string?)prop.Value);
+				continue;
+			}
+			if (prop.Name == "modLoaderMaxThreads")
+			{
+				merged["modLoaderMaxThreads"] = NormalizeModLoaderMaxThreads(prop.Value);
+				continue;
+			}
 			if (merged[prop.Name]?.Type == JTokenType.Boolean && prop.Value.Type == JTokenType.Boolean)
 				merged[prop.Name] = (bool)prop.Value;
 		}
@@ -67,6 +82,32 @@ public partial class MessageHandler
 	{
 		string display = (value ?? "").Trim().ToLowerInvariant();
 		return display is "relay" or "both" ? display : "direct";
+	}
+
+	private static string NormalizeModLoaderMaxCasFileSize(string? value)
+	{
+		string size = (value ?? "").Trim().ToUpperInvariant();
+		return size is "1GB" or "512MB" or "256MB" ? size : "1GB";
+	}
+
+	private static int NormalizeModLoaderMaxThreads(JToken? value)
+	{
+		if (value == null || value.Type == JTokenType.Null)
+			return -1;
+
+		int threads;
+		if (value.Type == JTokenType.Integer)
+			threads = value.Value<int>();
+		else if (!int.TryParse(value.ToString(), out threads))
+			return -1;
+
+		if (threads == 0)
+			return 1;
+		if (threads < -1)
+			return -1;
+		if (threads > 128)
+			return 128;
+		return threads;
 	}
 
 	private JObject LoadSavedLauncherSettings()
@@ -119,6 +160,16 @@ public partial class MessageHandler
 				if (prop.Name == "joinConnectionDisplay")
 				{
 					settings["joinConnectionDisplay"] = NormalizeJoinConnectionDisplay((string?)prop.Value);
+					continue;
+				}
+				if (prop.Name == "modLoaderMaxCasFileSize")
+				{
+					settings["modLoaderMaxCasFileSize"] = NormalizeModLoaderMaxCasFileSize((string?)prop.Value);
+					continue;
+				}
+				if (prop.Name == "modLoaderMaxThreads")
+				{
+					settings["modLoaderMaxThreads"] = NormalizeModLoaderMaxThreads(prop.Value);
 					continue;
 				}
 				if (settings[prop.Name]?.Type == JTokenType.Boolean && prop.Value.Type == JTokenType.Boolean)

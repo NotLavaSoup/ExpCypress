@@ -44,6 +44,7 @@ namespace Cypress
 		std::string identityNickname;
 		std::string eaPid;
 		std::string entid; // game specific ONLINE_ACCESS entitlement id
+		std::string modpackUrl; // modpack the client reports it is running
 		bool identityVerified = false;
 		bool pendingIdentity = false; // waiting for identity proof before sending authResult
 		bool pendingClaimMod = false; // deferred mod claim until identity completes
@@ -62,6 +63,8 @@ namespace Cypress
 		std::string icon; // base64 JPEG
 		bool modded = false;
 		std::string modpackUrl;
+		bool modpackRequired = false;
+		bool modpackRecommended = false;
 		std::string level;
 		std::string mode;
 	};

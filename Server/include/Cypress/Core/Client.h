@@ -38,6 +38,7 @@ namespace Cypress
 		SideChannelClientListener* GetClientListener() { return &m_clientListener; }
 		void ConnectSideChannel(const std::string& serverIP, int port = 0);
 		void DisconnectSideChannel();
+		bool IsModpackRequired() const { return m_modpackRequired.load(); }
 		void StartClientListener();
 		void StopClientListener();
 		const std::string& GetHWID() const { return m_hwid; }
@@ -59,6 +60,7 @@ namespace Cypress
 		SideChannelClientListener m_clientListener;
 		std::string m_hwid;
 		Cypress::HardwareFingerprint m_fingerprint;
+		std::atomic<bool> m_modpackRequired{false};
 
 		// game relay bridge for UDP-over-TCP tunneling
 		SOCKET m_gameRelayBridgeSock = INVALID_SOCKET;

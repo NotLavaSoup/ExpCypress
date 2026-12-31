@@ -11,6 +11,11 @@ var LAUNCHER_SETTINGS_DEFAULTS = {
     showQuickMods: true,
     showSavedServers: true,
     showSideTunnel: true,
+    showOfflineServers: false,
+    showRecommendedModpackPrompts: true,
+    modLoaderMaxCasFileSize: '1GB',
+    modLoaderMaxThreads: -1,
+    modLoaderLowerThreadPriority: true,
     joinConnectionDisplay: 'direct',
     updateUpstream: true,
     updateExpCypress: false
@@ -21,6 +26,15 @@ var _launcherDataDir = '';
 var _settingsUpdatesInitialized = false;
 var _settingsUpdateFlags = '';
 
+function normalizeModMaxThreads(value, fallback) {
+    var threads = parseInt(value, 10);
+    if (!isFinite(threads)) return fallback;
+    if (threads === 0) return 1;
+    if (threads < -1) return -1;
+    if (threads > 128) return 128;
+    return threads;
+}
+
 function normalizeLauncherSettings(raw) {
     var settings = Object.assign({}, LAUNCHER_SETTINGS_DEFAULTS);
     if (raw && typeof raw === 'object') {
@@ -28,11 +42,14 @@ function normalizeLauncherSettings(raw) {
             var value = raw[key];
             if (value === undefined || value === null) return;
             if (typeof LAUNCHER_SETTINGS_DEFAULTS[key] === 'boolean') settings[key] = !!value;
+            else if (typeof LAUNCHER_SETTINGS_DEFAULTS[key] === 'number') settings[key] = normalizeModMaxThreads(value, LAUNCHER_SETTINGS_DEFAULTS[key]);
             else settings[key] = String(value);
         });
     }
     if (['yellow', 'white', 'black'].indexOf(settings.color) === -1) settings.color = 'yellow';
     if (['direct', 'relay', 'both'].indexOf(settings.joinConnectionDisplay) === -1) settings.joinConnectionDisplay = 'direct';
+    if (['1GB', '512MB', '256MB'].indexOf(settings.modLoaderMaxCasFileSize) === -1) settings.modLoaderMaxCasFileSize = '1GB';
+    settings.modLoaderMaxThreads = normalizeModMaxThreads(settings.modLoaderMaxThreads, -1);
     return settings;
 }
 
@@ -48,6 +65,7 @@ function applyLauncherSettings(raw, dataDir) {
 function applyLauncherSettingsToUi() {
     applySidebarVisibility();
     applyJoinVisibility();
+    applyBrowserVisibility();
     syncSettingsControls();
 }
 
@@ -135,6 +153,10 @@ function applyJoinVisibility() {
     updateJoinConnectionPills();
 }
 
+function applyBrowserVisibility() {
+    if (typeof filterBrowserList === 'function') filterBrowserList();
+}
+
 function updateJoinConnectionPills() {
     var modeInput = document.getElementById('joinRelayMode');
     var mode = modeInput ? modeInput.value : 'Direct';
@@ -174,6 +196,10 @@ function syncSettingsControls() {
         btn.classList.toggle('active', active);
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
+    var casSelect = document.getElementById('settingsModCasSize');
+    if (casSelect) casSelect.value = launcherSettings.modLoaderMaxCasFileSize;
+    var threadsInput = document.getElementById('settingsModMaxThreads');
+    if (threadsInput) threadsInput.value = launcherSettings.modLoaderMaxThreads;
 
     syncSettingsGameSelect();
     var gameDir = document.getElementById('gameDirDisplay');
@@ -233,6 +259,20 @@ function onSettingsModPackChanged(value) {
     if (sel && sel.value !== value) sel.value = value;
 }
 
+function onSettingsModCasSizeChanged(value) {
+    if (['1GB', '512MB', '256MB'].indexOf(value) === -1) value = '1GB';
+    launcherSettings.modLoaderMaxCasFileSize = value;
+    saveLauncherSettings();
+}
+
+function onSettingsModMaxThreadsChanged(value) {
+    var threads = normalizeModMaxThreads(value, -1);
+    launcherSettings.modLoaderMaxThreads = threads;
+    var input = document.getElementById('settingsModMaxThreads');
+    if (input) input.value = threads;
+    saveLauncherSettings();
+}
+
 function syncLauncherColorUi(color) {
     document.querySelectorAll('#launcherColorOptions .color-option').forEach(function(btn) {
         var active = btn.getAttribute('data-color') === color;
@@ -283,6 +323,7 @@ function onLauncherDataReset(data) {
             } else {
                 applySidebarVisibility();
                 applyJoinVisibility();
+                applyBrowserVisibility();
             }
         });
     });
