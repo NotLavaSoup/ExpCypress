@@ -175,13 +175,6 @@ function syncSettingsControls() {
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
 
-    var fov = document.getElementById('fov');
-    var settingsFov = document.getElementById('settingsFov');
-    if (fov && settingsFov) settingsFov.value = fov.value;
-    var args = document.getElementById('additionalArgs');
-    var settingsArgs = document.getElementById('settingsAdditionalArgs');
-    if (args && settingsArgs) settingsArgs.value = args.value;
-
     syncSettingsGameSelect();
     var gameDir = document.getElementById('gameDirDisplay');
     var settingsGameDir = document.getElementById('settingsGameDirDisplay');
@@ -201,13 +194,6 @@ function refreshSettingsPage() {
 function syncSettingsGameSelect() {
     var el = document.getElementById('settingsGameSelect');
     if (el) el.value = typeof getGame === 'function' ? getGame() : 'GW2';
-}
-
-function onSettingsProfileFieldChanged(profileId, value) {
-    var target = document.getElementById(profileId);
-    if (!target) return;
-    target.value = value;
-    target.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 function syncSettingsModControls() {
@@ -309,22 +295,6 @@ function onLauncherDataReset(data) {
         sidebarSel.addEventListener('change', function() {
             var settingsSel = document.getElementById('settingsModPackSelect');
             if (settingsSel) settingsSel.value = sidebarSel.value;
-        });
-    }
-
-    var fov = document.getElementById('fov');
-    if (fov) {
-        fov.addEventListener('input', function() {
-            var settingsFov = document.getElementById('settingsFov');
-            if (settingsFov) settingsFov.value = fov.value;
-        });
-    }
-
-    var args = document.getElementById('additionalArgs');
-    if (args) {
-        args.addEventListener('input', function() {
-            var settingsArgs = document.getElementById('settingsAdditionalArgs');
-            if (settingsArgs) settingsArgs.value = args.value;
         });
     }
 

@@ -20,7 +20,7 @@ window.t = function(key, vars) {
 };
 
 function onTranslationsList(data) {
-    var firstSelect = document.getElementById('languageSelect');
+    var firstSelect = document.getElementById('settingsLanguageSelect') || document.getElementById('languageSelect');
     if (!firstSelect || !data.langs) return;
     // migrate old underscore-format locale codes to BCP 47 (e.g. zh_hk -> zh-HK, es_419 -> es-419)
     var _storedLang = localStorage.getItem('cypress_lang');

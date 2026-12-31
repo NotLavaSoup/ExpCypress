@@ -232,50 +232,6 @@
             <div class="game-library-empty" data-i18n="profile.library_sign_in">Sign in to see your owned games</div>
         </div>
     </div>
-    <div class="profile-section">
-        <div class="profile-section-title" data-i18n="profile.appearance_section">Appearance</div>
-        <div class="theme-toggle-row">
-            <div class="theme-toggle-info">
-                <span class="theme-toggle-label" data-i18n="profile.dark_mode_label">Dark Mode</span>
-                <span class="theme-toggle-desc" data-i18n="profile.dark_mode_desc">Switch to a dark, low-contrast theme</span>
-            </div>
-            <label class="theme-toggle" id="darkModeToggleLabel">
-                <input type="checkbox" id="darkModeToggle" onchange="onDarkModeToggled(this.checked)">
-                <span class="theme-toggle-track">
-                    <span class="theme-toggle-thumb"></span>
-                </span>
-            </label>
-        </div>
-        <div class="form-group">
-            <label class="field-label" data-i18n="profile.language_label">Language</label>
-            <div class="smart-picker" data-picker-id="languageSelect">
-                <button type="button" class="smart-picker-trigger" id="languageSelectTrigger" onclick="togglePicker('languageSelect')">
-                    <span id="languageSelectTriggerText">English (en-US)</span>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
-                </button>
-                <div class="smart-picker-panel" id="languageSelectPanel">
-                    <input type="text" id="languageSelectSearch" class="text-input picker-search" placeholder="Filter languages..." data-i18n-placeholder="profile.filter_languages" oninput="filterPickerOptions('languageSelect')">
-                    <div class="smart-picker-options" id="languageSelectOptions"></div>
-                </div>
-            </div>
-            <select id="languageSelect" class="select-input ui-hidden">
-                <option value="en-US">English (en-US)</option>
-            </select>
-            <span class="field-hint" data-i18n="profile.language_hint">Restart not required. Custom translations can be placed in %AppData%\Cypress\Translations.</span>
-            <span class="field-hint" id="langAuthorHint" style="display:none;"></span>
-        </div>
-    </div>
-    <div class="profile-section">
-        <div class="profile-section-title" data-i18n="profile.game_settings_section">Game Settings</div>
-        <div class="form-group">
-            <label class="field-label" for="fov" data-i18n="profile.fov_label">Field of View</label>
-            <input type="number" id="fov" class="text-input fov-input" min="30" max="150" value="70" placeholder="70" oninput="onProfileFieldChanged()">
-        </div>
-        <div class="form-group">
-            <label class="field-label" for="additionalArgs" data-i18n="profile.launch_args_label">Launch Arguments</label>
-            <input type="text" id="additionalArgs" class="text-input" placeholder="Optional extra arguments" data-i18n-placeholder="profile.launch_args_placeholder" oninput="onProfileFieldChanged()">
-        </div>
-    </div>
 </div>
 <div class="tab-content" id="tab-settings">
     <div class="tab-header-row">
@@ -407,12 +363,12 @@
             <div class="settings-card-title" data-i18n="settings_page.game_section">Game Settings</div>
             <div class="settings-group">
                 <div class="form-group">
-                    <label class="field-label" for="settingsFov" data-i18n="profile.fov_label">Field of View</label>
-                    <input type="number" id="settingsFov" class="text-input fov-input" min="30" max="150" value="70" placeholder="70" oninput="onSettingsProfileFieldChanged('fov', this.value)">
+                    <label class="field-label" for="fov" data-i18n="profile.fov_label">Field of View</label>
+                    <input type="number" id="fov" class="text-input fov-input" min="30" max="150" value="70" placeholder="70" oninput="onProfileFieldChanged()">
                 </div>
                 <div class="form-group">
-                    <label class="field-label" for="settingsAdditionalArgs" data-i18n="profile.launch_args_label">Launch Arguments</label>
-                    <input type="text" id="settingsAdditionalArgs" class="text-input" placeholder="Optional extra arguments" data-i18n-placeholder="profile.launch_args_placeholder" oninput="onSettingsProfileFieldChanged('additionalArgs', this.value)">
+                    <label class="field-label" for="additionalArgs" data-i18n="profile.launch_args_label">Launch Arguments</label>
+                    <input type="text" id="additionalArgs" class="text-input" placeholder="Optional extra arguments" data-i18n-placeholder="profile.launch_args_placeholder" oninput="onProfileFieldChanged()">
                 </div>
             </div>
             <div class="settings-group">
