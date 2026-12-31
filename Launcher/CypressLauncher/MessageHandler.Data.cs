@@ -20,6 +20,16 @@ public partial class MessageHandler
 			if (msg["fov"] != null) root["FOV"] = (string?)msg["fov"];
 			if (msg["additionalArgs"] != null) root["AdditionalLaunchArgs"] = (string?)msg["additionalArgs"];
 			if (msg["darkMode"] != null) root["DarkMode"] = (bool?)msg["darkMode"] ?? false;
+			if (msg["launcherColor"] != null)
+			{
+				SetLauncherColorInRoot(root, (string?)msg["launcherColor"]);
+			}
+			else if (msg["darkMode"] != null)
+			{
+				bool darkMode = (bool?)msg["darkMode"] ?? false;
+				string? currentColor = (string?)root[s_launcherSettingsKey]?["color"];
+				SetLauncherColorInRoot(root, darkMode ? "black" : (currentColor is null or "black" ? "yellow" : currentColor));
+			}
 
 			File.WriteAllText(filePath, root.ToString());
 		}
@@ -74,7 +84,7 @@ public partial class MessageHandler
 		catch { }
 	}
 
-	private void SaveUserData(string? previousGame)
+	private void SaveUserData(string? previousGame, PVZGame? selectedGame = null)
 	{
 		try
 		{
@@ -89,7 +99,7 @@ public partial class MessageHandler
 				profile["GameDirectory"] = m_gameDirectory;
 				root[previousGame] = profile;
 			}
-			root["SelectedGame"] = m_selectedGame.ToString();
+			root["SelectedGame"] = (selectedGame ?? m_selectedGame).ToString();
 			File.WriteAllText(filePath, root.ToString());
 		}
 		catch { }
@@ -127,12 +137,17 @@ public partial class MessageHandler
 			["na"] = LauncherConfig.RelayNA,
 			["eu"] = LauncherConfig.RelayEU
 		};
+		JObject launcherSettings = CreateDefaultLauncherSettings();
+		string launcherColor = "yellow";
 
 		if (File.Exists(filePath))
 		{
 			try
 			{
 				JObject root = JObject.Parse(File.ReadAllText(filePath));
+				launcherSettings = MergeLauncherSettings(root[s_launcherSettingsKey] as JObject);
+				launcherColor = GetLauncherColorFromRoot(root);
+				launcherSettings["color"] = launcherColor;
 
 				// profile fields are global (root level)
 				if (root["Username"] != null) response["username"] = (string?)root["Username"];
@@ -194,6 +209,10 @@ public partial class MessageHandler
 			response["gameDir"] = "";
 			m_gameDirectory = "";
 		}
+
+		response["settings"] = launcherSettings;
+		response["launcherColor"] = launcherColor;
+		response["dataDir"] = GetAppdataDir();
 
 		if (string.IsNullOrEmpty(m_gameDirectory))
 		{

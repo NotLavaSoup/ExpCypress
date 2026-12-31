@@ -19,6 +19,9 @@ public partial class MessageHandler
 {
 	private static readonly string s_updateSavedataKey = "Updates";
 	private static readonly string[] s_serverUpdateGames = { "GW1", "GW2", "BFN" };
+	// Bump when an ExpCypress release is published.
+	private const string s_expCypressVersion = "1.2.4";
+	private const string s_expCypressReleasesUrl = "https://github.com/NotLavaSoup/ExpCypress/releases";
 
 	private sealed class UpdateChannel
 	{
@@ -132,11 +135,15 @@ public partial class MessageHandler
 		return Version.TryParse(normalized, out version);
 	}
 
-	private void OnCheckUpdates()
+	private void OnCheckUpdates(JObject msg)
 	{
+		int seq = (int)(msg["seq"] ?? 0);
 		Task.Run(async () =>
 		{
-			var channels = GetUpdateChannels();
+			JObject settings = LoadSavedLauncherSettings();
+			bool showUpstream = (bool?)settings["updateUpstream"] ?? true;
+			bool showExpCypress = (bool?)settings["updateExpCypress"] ?? false;
+			var channels = showUpstream ? GetUpdateChannels() : Array.Empty<UpdateChannel>();
 			var updates = new JArray();
 			var releaseCache = new Dictionary<string, JObject>();
 
@@ -202,14 +209,75 @@ public partial class MessageHandler
 				catch { }
 			}
 
-			if (updates.OfType<JObject>().Any(u => (string?)u["channel"] == "launcher"))
+			if (showUpstream && updates.OfType<JObject>().Any(u => (string?)u["channel"] == "launcher"))
 			{
 				foreach (var update in updates.OfType<JObject>().Where(u => (string?)u["channel"] == "server").ToList())
 					update.Remove();
 			}
 
-			Send(new JObject { ["type"] = "updateCheckResult", ["updates"] = updates });
+			if (showExpCypress)
+				await AppendExpCypressUpdateAsync(updates);
+
+			Send(new JObject { ["type"] = "updateCheckResult", ["updates"] = updates, ["seq"] = seq });
 		});
+	}
+
+	private async Task AppendExpCypressUpdateAsync(JArray updates)
+	{
+		try
+		{
+			var request = new HttpRequestMessage(HttpMethod.Get,
+				"https://api.github.com/repos/NotLavaSoup/ExpCypress/releases?per_page=10");
+			request.Headers.Add("User-Agent", "CypressLauncher");
+			request.Headers.Add("Accept", "application/vnd.github+json");
+
+			var resp = await s_httpClient.SendAsync(request);
+			if (!resp.IsSuccessStatusCode) return;
+
+			JArray releases = JArray.Parse(await resp.Content.ReadAsStringAsync());
+			JObject? best = null;
+			Version? bestVersion = null;
+			foreach (var release in releases.OfType<JObject>())
+			{
+				if ((bool?)release["draft"] == true) continue;
+				if (!TryParseExpCypressVersion((string?)release["tag_name"], out Version? version)) continue;
+				if (bestVersion != null && version <= bestVersion) continue;
+				best = release;
+				bestVersion = version;
+			}
+
+			if (best == null || bestVersion == null) return;
+			if (!TryParseExpCypressVersion("Exp" + s_expCypressVersion, out Version? currentVersion)) return;
+			if (bestVersion <= currentVersion) return;
+
+			string releaseUrl = (string?)best["html_url"] ?? s_expCypressReleasesUrl;
+			updates.Add(new JObject
+			{
+				["channel"] = "expcypress",
+				["name"] = "ExpCypress Launcher",
+				["currentVersion"] = s_expCypressVersion,
+				["latestVersion"] = bestVersion.ToString(3),
+				["releaseNotes"] = (string?)best["body"] ?? "",
+				["releaseUrl"] = releaseUrl,
+				["assetUrl"] = releaseUrl,
+				["assetSize"] = 0
+			});
+		}
+		catch { }
+	}
+
+	private static bool TryParseExpCypressVersion(string? tag, out Version? version)
+	{
+		version = null;
+		if (string.IsNullOrWhiteSpace(tag)) return false;
+		var match = Regex.Match(tag.Trim(), @"^(?:exp|v)?\s*(\d+(?:\.\d+){0,3})", RegexOptions.IgnoreCase);
+		if (!match.Success) return false;
+
+		string[] parts = match.Groups[1].Value.Split('.');
+		string normalized = string.Join(".", parts.Take(3));
+		if (parts.Length == 1) normalized += ".0.0";
+		else if (parts.Length == 2) normalized += ".0";
+		return Version.TryParse(normalized, out version);
 	}
 
 	private void OnStartUpdate(JObject msg)

@@ -41,7 +41,7 @@ public partial class MessageHandler
 		if (Enum.TryParse<PVZGame>(gameName, out PVZGame game))
 		{
 			string previousGame = m_selectedGame.ToString();
-			SaveUserData(previousGame);
+			SaveUserData(previousGame, game);
 			m_selectedGame = game;
 			LoadAndSendUserData(game.ToString());
 		}

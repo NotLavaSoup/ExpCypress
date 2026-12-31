@@ -1,16 +1,42 @@
 // auto-update checks for launcher + server repos
 var pendingUpdates = {};
+var _lastUpdateData = { updates: [] };
+var _updateCheckSeq = 0;
+var _dismissedUpdates = {};
+
+function requestUpdateCheck() {
+    _updateCheckSeq++;
+    send('checkUpdates', { seq: _updateCheckSeq });
+}
 
 function onUpdateCheckResult(data) {
+    if (data && data.seq !== undefined && data.seq !== _updateCheckSeq) return;
+    _lastUpdateData = data || { updates: [] };
+    _dismissedUpdates = {};
+    renderUpdateBanners();
+}
+
+function isUpdateChannelVisible(channel) {
+    if (channel === 'expcypress')
+        return typeof launcherSettings !== 'undefined' && !!launcherSettings.updateExpCypress;
+    return typeof launcherSettings === 'undefined' || !!launcherSettings.updateUpstream;
+}
+
+function renderUpdateBanners() {
     var container = document.getElementById('updateBannerContainer');
     if (!container) return;
     container.innerHTML = '';
     pendingUpdates = {};
 
-    if (!data.updates || data.updates.length === 0) return;
-
-    data.updates.forEach(function (u) {
+    var updates = (_lastUpdateData && _lastUpdateData.updates) || [];
+    updates.forEach(function (u) {
+        if (!isUpdateChannelVisible(u.channel) || _dismissedUpdates[u.channel]) return;
         pendingUpdates[u.channel] = u;
+
+        var isExternal = u.channel === 'expcypress';
+        var actionButton = isExternal
+            ? '<button class="btn btn-sm btn-primary update-btn" onclick="openUpdateRelease(\'' + u.channel + '\')">' + escapeHtml(t('updates.view_release')) + '</button>'
+            : '<button class="btn btn-sm btn-primary update-btn" onclick="startUpdate(\'' + u.channel + '\')">' + escapeHtml(t('updates.update_btn')) + '</button>';
 
         var banner = document.createElement('div');
         banner.className = 'update-banner';
@@ -21,14 +47,21 @@ function onUpdateCheckResult(data) {
                 '<span class="update-versions">' + escapeHtml(u.currentVersion) + ' &rarr; ' + escapeHtml(u.latestVersion) + '</span>' +
             '</div>' +
             '<div class="update-banner-actions">' +
-                '<button class="btn btn-sm btn-primary update-btn" onclick="startUpdate(\'' + u.channel + '\')">' + t('updates.update_btn') + '</button>' +
-                '<button class="btn btn-sm btn-secondary update-dismiss-btn" onclick="dismissUpdate(\'' + u.channel + '\')">' + t('updates.later') + '</button>' +
+                actionButton +
+                '<button class="btn btn-sm btn-secondary update-dismiss-btn" onclick="dismissUpdate(\'' + u.channel + '\')">' + escapeHtml(t('updates.later')) + '</button>' +
             '</div>' +
-            '<div class="update-progress" id="updateProgress_' + u.channel + '" style="display:none;">' +
-                '<div class="update-progress-bar" id="updateProgressBar_' + u.channel + '"></div>' +
-            '</div>';
+            (isExternal ? '' :
+                '<div class="update-progress" id="updateProgress_' + u.channel + '" style="display:none;">' +
+                    '<div class="update-progress-bar" id="updateProgressBar_' + u.channel + '"></div>' +
+                '</div>');
         container.appendChild(banner);
     });
+}
+
+function openUpdateRelease(channel) {
+    var u = pendingUpdates[channel];
+    var url = (u && u.releaseUrl) || 'https://github.com/NotLavaSoup/ExpCypress/releases';
+    send('openExternal', { url: url });
 }
 
 function startUpdate(channel) {
@@ -67,8 +100,8 @@ function onUpdateComplete(data) {
 
 function onUpdateError(data) {
     var banner = document.getElementById('updateBanner_' + data.channel);
-    if (banner) {
-        var retry = pendingUpdates[data.channel] ? '<button class="btn btn-sm btn-primary" onclick="startUpdate(\'' + data.channel + '\')">' + t('updates.retry') + '</button>' : '';
+    if (banner && pendingUpdates[data.channel]) {
+        var retry = '<button class="btn btn-sm btn-primary" onclick="startUpdate(\'' + data.channel + '\')">' + t('updates.retry') + '</button>';
         banner.innerHTML =
             '<div class="update-banner-text update-error">' + t('updates.failed', { error: escapeHtml(data.error) }) + '</div>' +
             retry +
@@ -77,6 +110,7 @@ function onUpdateError(data) {
 }
 
 function dismissUpdate(channel) {
+    _dismissedUpdates[channel] = true;
     var banner = document.getElementById('updateBanner_' + channel);
     if (banner) banner.remove();
     delete pendingUpdates[channel];

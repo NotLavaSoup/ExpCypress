@@ -13,6 +13,19 @@ var profileGreetings = [
 
 var currentGreetingTemplate = null;
 
+var _launcherColor = 'yellow';
+var _lastLightLauncherColor = 'yellow';
+try {
+    var _storedLauncherColor = localStorage.getItem('cypress_color');
+    if (_storedLauncherColor === 'white' || _storedLauncherColor === 'black' || _storedLauncherColor === 'yellow')
+        _launcherColor = _storedLauncherColor;
+    var _storedLastLightColor = localStorage.getItem('cypress_last_light_color');
+    if (_storedLastLightColor === 'white' || _storedLastLightColor === 'yellow')
+        _lastLightLauncherColor = _storedLastLightColor;
+    else if (_launcherColor !== 'black')
+        _lastLightLauncherColor = _launcherColor;
+} catch(e) {}
+
 function pickGreeting() {
     currentGreetingTemplate = profileGreetings[Math.floor(Math.random() * profileGreetings.length)];
 }
@@ -53,18 +66,37 @@ function onProfileFieldChanged() {
 }
 
 function onDarkModeToggled(enabled) {
-    applyDarkMode(enabled);
+    applyLauncherColor(enabled ? 'black' : _lastLightLauncherColor);
     send('saveProfile', {
         username: document.getElementById('username').value,
         fov: document.getElementById('fov').value,
         additionalArgs: document.getElementById('additionalArgs').value,
-        darkMode: enabled
+        darkMode: enabled,
+        launcherColor: _launcherColor
     });
 }
 
-function applyDarkMode(enabled) {
-    document.body.classList.toggle('dark-mode', enabled);
+function normalizeLauncherColorChoice(color) {
+    return (color === 'white' || color === 'black') ? color : 'yellow';
+}
+
+function applyLauncherColor(color) {
+    color = normalizeLauncherColorChoice(color);
+    _launcherColor = color;
+    if (color !== 'black') _lastLightLauncherColor = color;
+    document.body.classList.toggle('dark-mode', color === 'black');
+    document.body.classList.toggle('theme-white', color === 'white');
     var toggle = document.getElementById('darkModeToggle');
-    if (toggle) toggle.checked = enabled;
-    try { localStorage.setItem('cypress_dark', enabled ? '1' : '0'); } catch(e) {}
+    if (toggle) toggle.checked = color === 'black';
+    try {
+        localStorage.setItem('cypress_color', color);
+        localStorage.setItem('cypress_dark', color === 'black' ? '1' : '0');
+        localStorage.setItem('cypress_last_light_color', _lastLightLauncherColor);
+    } catch(e) {}
+    if (typeof launcherSettings !== 'undefined' && launcherSettings) launcherSettings.color = color;
+    if (typeof syncLauncherColorUi === 'function') syncLauncherColorUi(color);
+}
+
+function applyDarkMode(enabled) {
+    applyLauncherColor(enabled ? 'black' : _lastLightLauncherColor);
 }

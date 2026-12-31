@@ -10,6 +10,7 @@ namespace CypressLauncher;
 internal static class Program
 {
 	private static readonly bool s_isWindows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
+	internal static string? WebView2DataDirectory { get; private set; }
 
 	[DllImport("kernel32.dll")]
 	private static extern bool AttachConsole(int dwProcessId);
@@ -99,6 +100,7 @@ internal static class Program
 			// WEBVIEW2_USER_DATA_FOLDER variable: the embedded EA login creates its
 			// own WebView2 environment on another STA thread and would inherit it.
 			string webView2DataDir = GetWebView2DataDirectory();
+			WebView2DataDirectory = webView2DataDir;
 			LauncherLog.Info("Using WebView2 data directory: " + webView2DataDir);
 
 			LauncherLog.Info("Creating PhotinoWindow...");

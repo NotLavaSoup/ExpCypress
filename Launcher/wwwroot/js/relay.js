@@ -42,6 +42,7 @@ function syncRelayUi(prefix) {
     const config = document.getElementById(relayId(prefix, 'relayConfig'));
 
     syncRelayButtonGroup('[data-relay-mode-group="' + prefix + '"]', mode);
+    if (prefix === 'join' && typeof updateJoinConnectionPills === 'function') updateJoinConnectionPills();
 
     if (config) config.style.display = mode === 'Relay' ? '' : 'none';
 

@@ -103,15 +103,16 @@ window.external.receiveMessage(function (msg) {
                 document.documentElement.dir = (meta && meta.rtl) ? 'rtl' : 'ltr';
                 if (data.lang) document.documentElement.lang = data.lang;
                 if (meta && typeof meta === 'object' && meta.name && data.lang) {
-                    var sel = document.getElementById('languageSelect');
-                    if (sel) {
+                    ['languageSelect', 'settingsLanguageSelect'].forEach(function(selectId) {
+                        var sel = document.getElementById(selectId);
+                        if (!sel) return;
                         for (var i = 0; i < sel.options.length; i++) {
                             if (sel.options[i].value === data.lang) {
                                 sel.options[i].textContent = meta.name + ' (' + data.lang + ')';
                                 break;
                             }
                         }
-                    }
+                    });
                 }
             })();
             if (typeof applyDomTranslations === 'function') applyDomTranslations();
@@ -129,6 +130,9 @@ window.external.receiveMessage(function (msg) {
         case 'authStatus': handleAuthStatus(data); break;
         case 'authLoginResult': handleAuthLoginResult(data); break;
         case 'authLogoutResult': handleAuthLogoutResult(data); break;
+        case 'launcherDataReset':
+            if (typeof onLauncherDataReset === 'function') onLauncherDataReset(data);
+            break;
         case 'identityStatus':
             if (typeof handleIdentityStatus === 'function') handleIdentityStatus(data);
             break;
@@ -147,7 +151,10 @@ window.external.receiveMessage(function (msg) {
         case 'status': showStatus(data.text, data.level || 'info'); break;
         case 'gameDir': setGameDir(data.path); break;
         case 'loadUserData': loadUserData(data); break;
-        case 'modPacks': populateSelect('modPackSelect', data.packs); break;
+        case 'modPacks':
+            populateSelect('modPackSelect', data.packs);
+            if (typeof syncSettingsModPackOptions === 'function') syncSettingsModPackOptions();
+            break;
         case 'playlists':
             populateSelect('playlistSelect', data.files);
             if (typeof populatePlaylistFileSelect === 'function') populatePlaylistFileSelect(data.files);

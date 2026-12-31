@@ -14,6 +14,7 @@ internal static class ResourceBuilder
 		"wwwroot.css.layout.css",
 		"wwwroot.css.sidebar.css",
 		"wwwroot.css.profile.css",
+		"wwwroot.css.settings-page.css",
 		"wwwroot.css.forms.css",
 		"wwwroot.css.motd.css",
 		"wwwroot.css.content.css",
@@ -53,6 +54,7 @@ internal static class ResourceBuilder
 		"wwwroot.js.instances.js",
 		"wwwroot.js.moderator.js",
 		"wwwroot.js.updates.js",
+		"wwwroot.js.settings-page.js",
 		"wwwroot.js.docs.js",
 		"wwwroot.js.init.js",
 	};

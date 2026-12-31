@@ -20,8 +20,8 @@ window.t = function(key, vars) {
 };
 
 function onTranslationsList(data) {
-    var select = document.getElementById('languageSelect');
-    if (!select || !data.langs) return;
+    var firstSelect = document.getElementById('languageSelect');
+    if (!firstSelect || !data.langs) return;
     // migrate old underscore-format locale codes to BCP 47 (e.g. zh_hk -> zh-HK, es_419 -> es-419)
     var _storedLang = localStorage.getItem('cypress_lang');
     if (_storedLang && _storedLang.indexOf('_') !== -1) {
@@ -30,25 +30,37 @@ function onTranslationsList(data) {
         localStorage.setItem('cypress_lang', _normalized);
     }
     var current = localStorage.getItem('cypress_lang') || 'en-US';
-    select.innerHTML = '';
-    data.langs.forEach(function(item) {
-        var lang   = typeof item === 'string' ? item : item.lang;
-        var name   = (typeof item === 'object' && item.name)   ? item.name   : lang;
-        var author = (typeof item === 'object') ? (item.author || '') : '';
-        window._i18nLangMeta[lang] = { name: name, author: author };
-        var opt = document.createElement('option');
-        opt.value = lang;
-        opt.textContent = name + ' (' + lang + ')';
-        if (lang === current) opt.selected = true;
-        select.appendChild(opt);
+    ['languageSelect', 'settingsLanguageSelect'].forEach(function(selectId) {
+        var select = document.getElementById(selectId);
+        if (!select) return;
+        select.innerHTML = '';
+        data.langs.forEach(function(item) {
+            var lang   = typeof item === 'string' ? item : item.lang;
+            var name   = (typeof item === 'object' && item.name)   ? item.name   : lang;
+            var author = (typeof item === 'object') ? (item.author || '') : '';
+            window._i18nLangMeta[lang] = { name: name, author: author };
+            var opt = document.createElement('option');
+            opt.value = lang;
+            opt.textContent = name + ' (' + lang + ')';
+            if (lang === current) opt.selected = true;
+            select.appendChild(opt);
+        });
+        select.value = current;
+        if (typeof renderPickerOptions === 'function') renderPickerOptions(selectId);
     });
-    if (typeof renderPickerOptions === 'function') renderPickerOptions('languageSelect');
     _updateLangAuthorHint(current);
 }
 
 function onLanguageChanged(lang) {
     if (!lang) return;
     localStorage.setItem('cypress_lang', lang);
+    ['languageSelect', 'settingsLanguageSelect'].forEach(function(selectId) {
+        var select = document.getElementById(selectId);
+        if (!select) return;
+        if (select.value !== lang) select.value = lang;
+        if (typeof updatePickerTrigger === 'function') updatePickerTrigger(selectId);
+        if (typeof syncPickerSelection === 'function') syncPickerSelection(selectId);
+    });
     send('getTranslations', { lang: lang });
     _updateLangAuthorHint(lang);
 }
@@ -66,17 +78,19 @@ function _formatAuthor(author) {
 }
 
 function _updateLangAuthorHint(lang) {
-    var hint = document.getElementById('langAuthorHint');
-    if (!hint) return;
     var key = _normalizeLangKey(lang);
     var cached = window._i18nLangMeta[key] || window._i18nLangMeta[lang];
     var author = _formatAuthor(cached ? cached.author : '');
-    if (author) {
-        hint.textContent = t('profile.translation_by') + ' ' + author;
-        hint.style.display = '';
-    } else {
-        hint.style.display = 'none';
-    }
+    ['langAuthorHint', 'settingsLangAuthorHint'].forEach(function(id) {
+        var hint = document.getElementById(id);
+        if (!hint) return;
+        if (author) {
+            hint.textContent = t('profile.translation_by') + ' ' + author;
+            hint.style.display = '';
+        } else {
+            hint.style.display = 'none';
+        }
+    });
 }
 
 function applyDomTranslations() {

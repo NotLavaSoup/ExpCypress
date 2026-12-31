@@ -19,7 +19,6 @@
     send('getTranslations', { lang: localStorage.getItem('cypress_lang') || 'en-US' });
     send('getTranslationsList', {});
     send('checkTos', {});
-    send('checkUpdates', {});
 });
 
 document.addEventListener('click', function (event) {

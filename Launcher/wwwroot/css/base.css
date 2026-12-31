@@ -76,6 +76,47 @@ body.dark-mode {
     --btn-primary-bg: linear-gradient(135deg, var(--accent-warm) 0%, var(--accent-center) 100%);
     --btn-primary-hover: linear-gradient(135deg, var(--accent-hover) 0%, var(--accent-petal) 100%);
 }
+body.theme-white {
+    --bg-dark: #d6d0c2;
+    --bg-sidebar: #ded9cd;
+    --bg-card: #e3ded2;
+    --bg-input: #cdc6b7;
+    --bg-hover: #c5bdac;
+    --border: #b3a892;
+    --border-focus: #8a5905;
+    --text-primary: #292318;
+    --text-secondary: #554735;
+    --text-muted: #6a5b45;
+    --accent: #8a5905;
+    --accent-hover: #a56f10;
+    --accent-glow: rgba(138, 89, 5, 0.16);
+    --accent-warm: #946809;
+    --accent-petal: #b88426;
+    --accent-center: #7f5204;
+    --success: #2c7a4b;
+    --success-bg: rgba(44, 122, 75, 0.1);
+    --warning: #9f6809;
+    --warning-bg: rgba(159, 104, 9, 0.1);
+    --danger: #b23830;
+    --danger-bg: rgba(178, 56, 48, 0.1);
+    --accent-rgb: 138, 89, 5;
+    --accent-warm-rgb: 148, 104, 9;
+    --bg-dark-rgb: 214, 208, 194;
+    --bg-card-rgb: 227, 222, 210;
+    --bg-input-rgb: 205, 198, 183;
+    --danger-rgb: 178, 56, 48;
+    --success-rgb: 44, 122, 75;
+    --warning-rgb: 159, 104, 9;
+    --text-on-accent: #3a2a10;
+    --btn-primary-bg: linear-gradient(135deg, #E4BE52 0%, #D9A03E 100%);
+    --btn-primary-hover: linear-gradient(135deg, #EECB65 0%, #E4AE4D 100%);
+    color-scheme: light;
+}
+body.theme-white .game-dir-display {
+    background: var(--bg-input);
+    border-color: var(--border);
+    color: var(--text-secondary);
+}
 *, *::before, *::after {
     box-sizing: border-box;
     margin: 0;

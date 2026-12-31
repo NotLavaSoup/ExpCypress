@@ -9,6 +9,7 @@ function switchTab(tab) {
     if (pw) pw.classList.toggle('active', tab === 'profile');
     if (tab === 'profile' && typeof syncProfileDisplay === 'function') syncProfileDisplay();
     if (tab === 'profile') send('getTranslationsList', {});
+    if (tab === 'settings' && typeof refreshSettingsPage === 'function') refreshSettingsPage();
     if (tab === 'docs') switchDoc('quickstart');
     if (tab === 'instances') send('getInstances');
     if (tab === 'join' && typeof pingAllServers === 'function') pingAllServers();
@@ -191,4 +192,5 @@ function onGameChanged() {
     if (!isApplyingBackendState) {
         send('gameChanged', { game });
     }
+    if (typeof syncSettingsGameSelect === 'function') syncSettingsGameSelect();
 }

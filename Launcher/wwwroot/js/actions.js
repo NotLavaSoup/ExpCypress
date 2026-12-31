@@ -2,6 +2,11 @@ function setGameDir(path) {
     const d = document.getElementById('gameDirDisplay');
     d.textContent = path || t('sidebar.no_dir');
     d.title = path || '';
+    const s = document.getElementById('settingsGameDirDisplay');
+    if (s) {
+        s.textContent = d.textContent;
+        s.title = d.title;
+    }
 }
 function selectGameDirectory() { send('selectGameDir', {}); }
 function autoFindDirectory() { send('autoFindDir', {}); }
@@ -223,7 +228,8 @@ function loadUserData(data) {
         document.getElementById('fov').value = data.fov;
     }
     if (data.additionalArgs !== undefined) document.getElementById('additionalArgs').value = data.additionalArgs;
-    if (data.darkMode !== undefined && typeof applyDarkMode === 'function') applyDarkMode(!!data.darkMode);
+    if (data.launcherColor !== undefined && typeof applyLauncherColor === 'function') applyLauncherColor(data.launcherColor);
+    else if (data.darkMode !== undefined && typeof applyDarkMode === 'function') applyDarkMode(!!data.darkMode);
     if (typeof syncProfileDisplay === 'function') syncProfileDisplay();
     if (data.serverIP !== undefined) document.getElementById('serverIP').value = data.serverIP;
     if (data.joinConnectionMode !== undefined) document.getElementById('joinRelayMode').value = normalizeConnectionMode(data.joinConnectionMode);
@@ -231,7 +237,7 @@ function loadUserData(data) {
     if (data.joinRelayAddress !== undefined) document.getElementById('joinRelayAddress').value = data.joinRelayAddress;
     if (data.joinRelayKey !== undefined) document.getElementById('joinRelayKey').value = data.joinRelayKey;
     if (data.serverPassword !== undefined) document.getElementById('serverPassword').value = data.serverPassword;
-    if (data.gameDir) setGameDir(data.gameDir);
+    if (data.gameDir !== undefined) setGameDir(data.gameDir || '');
     if (data.deviceIP !== undefined) document.getElementById('deviceIP').value = data.deviceIP;
     if (data.relayServers && typeof applyRelayServersConfig === 'function')
         applyRelayServersConfig(data.relayServers);
@@ -298,11 +304,14 @@ function loadUserData(data) {
         setServerList(data.serverList);
         if (typeof pingAllServers === 'function') pingAllServers();
     }
+    if (typeof applyLauncherSettings === 'function') applyLauncherSettings(data.settings, data.dataDir);
+    else if (typeof refreshSettingsPage === 'function') refreshSettingsPage();
 
     syncPickerCompatibility();
     onInclusionChanged();
     syncSegmentedGroup('todPicker');
     syncSegmentedGroup('hostedModePicker');
+    if (typeof enforceJoinConnectionMode === 'function') enforceJoinConnectionMode();
     syncRelayUi('join');
     syncRelayUi('host');
     updateDetectedDeviceIpNote();

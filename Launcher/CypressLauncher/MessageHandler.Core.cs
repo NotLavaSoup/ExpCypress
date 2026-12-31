@@ -333,6 +333,15 @@ public partial class MessageHandler
 				case "saveProfile":
 					SaveProfileData(msg);
 					break;
+				case "saveLauncherSettings":
+					OnSaveLauncherSettings(msg);
+					break;
+				case "openLauncherDataDir":
+					OnOpenLauncherDataDir();
+					break;
+				case "resetLauncherData":
+					OnResetLauncherData();
+					break;
 				case "fetchBrowser":
 					OnFetchBrowser();
 					break;
@@ -415,7 +424,7 @@ public partial class MessageHandler
 					OnRelinkEA();
 					break;
 				case "checkUpdates":
-					OnCheckUpdates();
+					OnCheckUpdates(msg);
 					break;
 				case "startUpdate":
 					OnStartUpdate(msg);

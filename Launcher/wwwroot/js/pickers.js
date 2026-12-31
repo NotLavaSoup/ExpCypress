@@ -27,6 +27,7 @@ registerPicker('srvStartPoint',  { type: null, onChange: null });
 registerPicker('modStartPoint',  { type: null, onChange: null });
 registerPicker('playlistSelect', { type: null, onChange: null });
 registerPicker('languageSelect', { type: null, onChange: () => { const v = document.getElementById('languageSelect')?.value; if (v && typeof onLanguageChanged === 'function') onLanguageChanged(v); } });
+registerPicker('settingsLanguageSelect', { type: null, onChange: () => { const v = document.getElementById('settingsLanguageSelect')?.value; if (v && typeof onLanguageChanged === 'function') onLanguageChanged(v); } });
 registerPicker('plMode',         { type: null, onChange: () => { if (typeof onPlModeChanged === 'function') onPlModeChanged(); } });
 
 // game bg cache, populated lazily from pre-loaded bgData* img elements
